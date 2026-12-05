@@ -22,7 +22,7 @@ python3 -m unittest discover -s backend/tests -v
   `cerrar` cierra la ventana con foco más reciente del workspace activo de la TV.
 - **Audio**: el sink de la TV se busca en `pw-dump` por el texto `audio_tv` de `preferencias.json` (por defecto `hdmi`);
   `volumen` usa `wpctl set-volume -l 1.0 <id> ...` (nunca cambia el sink por defecto).
-- **pantalla**: valida que el modo esté en la lista de la TV y conserva posición y escala actuales.
+- **pantalla**: valida que el modo esté en la lista de la TV y conserva posición y escala actuales; aplica con `hyprctl eval 'hl.monitor({...})'` (Hyprland 0.57+ con config Lua), igual que `modo/modo.sh`.
 - **recientes**: juegos de Steam con `ultima_vez` + lo que se abrió con `accion.py` (sin `--simular`),
   guardado en `$XDG_STATE_HOME/gen-consola/recientes.json` (`~/.local/state/gen-consola/`).
 - Campos extra respecto al contrato (aditivos): `sistema.pantalla.conectada`, `sistema.audio.id`,

@@ -255,8 +255,15 @@ class TestAcciones(Base):
     def test_pantalla(self):
         codigo, r = self.correr("--simular", "pantalla", "1920x1080@60")
         self.assertEqual(r["comandos"],
-                         [["hyprctl", "keyword", "monitor", "HDMI-A-1,1920x1080@60,1920x0,1.3333334"]])
+                         [["hyprctl", "eval", 'hl.monitor({ output = "HDMI-A-1", mode = "1920x1080@60", '
+                                    'position = "1920x0", scale = "1.3333334" })']])
         self.assertEqual(self.correr("--simular", "pantalla", "800x600@60")[0], 1)
+
+    def test_fallo_hyprctl(self):
+        self.assertFalse(accion._hyprctl_fallo(["hyprctl", "eval", "x"], ""))
+        self.assertFalse(accion._hyprctl_fallo(["hyprctl", "dispatch", "x"], "ok"))
+        self.assertTrue(accion._hyprctl_fallo(["hyprctl", "eval", "x"], "Lua error: algo"))
+        self.assertTrue(accion._hyprctl_fallo(["hyprctl", "dispatch", "x"], "Invalid dispatcher"))
 
     def test_ejecucion_real_registra_recientes(self):
         """Sin --simular, con subprocess simulado: lanza y registra en recientes."""

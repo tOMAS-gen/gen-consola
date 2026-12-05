@@ -49,9 +49,19 @@ def correr(cmds, simular, desacoplar=False):
             raise ErrorAccion(f"falló {cmd[0]}: {e}")
         salida = (r.stdout + r.stderr).strip()
         # hyprctl devuelve 0 aunque falle; responde "ok" si salió bien.
-        if r.returncode != 0 or (cmd[0] == "hyprctl" and salida and salida != "ok"):
+        if r.returncode != 0 or _hyprctl_fallo(cmd, salida):
             raise ErrorAccion(f"falló {shlex.join(cmd)}: {salida[:200]}")
     return {"ok": True}
+
+
+def _hyprctl_fallo(cmd, salida):
+    """hyprctl sale con 0 aunque falle: dispatch/keyword responden "ok";
+    eval puede no imprimir nada, así que solo se toma como fallo un error explícito."""
+    if cmd[0] != "hyprctl" or not salida or salida == "ok":
+        return False
+    if len(cmd) > 1 and cmd[1] == "eval":
+        return bool(re.search(r"error|invalid|fail|not enough", salida, re.IGNORECASE))
+    return True
 
 
 def comando_navegador(url):
@@ -188,8 +198,11 @@ def pantalla(modo, prefs, simular):
         pos, escala = f"{mon['x']}x{mon['y']}", str(mon["scale"])
     except (StopIteration, ValueError, KeyError):
         pos, escala = "auto", "1"
-    regla = f"{prefs['salida_tv']},{modo},{pos},{escala}"
-    return correr([["hyprctl", "keyword", "monitor", regla]], simular)
+    # Hyprland 0.57+ con config en Lua: 'hyprctl keyword monitor' no aplica;
+    # se usa la misma línea que modo/modo.sh (lua_monitor).
+    lua = (f'hl.monitor({{ output = "{prefs["salida_tv"]}", mode = "{modo}", '
+           f'position = "{pos}", scale = "{escala}" }})')
+    return correr([["hyprctl", "eval", lua]], simular)
 
 
 # ---------------------------------------------------------------- main
