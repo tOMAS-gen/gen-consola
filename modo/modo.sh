@@ -316,7 +316,7 @@ cmd_off() {
         else log "el sink previo $a_prev ya no existe; el audio queda como está"; fi
     fi
 
-    if [ "$SIMULAR" = 1 ]; then echo "[simular] borraría $ESTADO"; else rm -f "$ESTADO"; fi
+    if [ "$SIMULAR" = 1 ]; then echo "[simular] borraría $ESTADO"; else rm -f "$ESTADO" "$CACHE/pantalla"; fi
     echo '{"ok":true}'
 }
 

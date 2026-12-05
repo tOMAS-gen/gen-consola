@@ -28,10 +28,10 @@ qs -p shell ipc call consola recargar          # volver a pedir los datos al bac
 | A | Enter / Espacio | Abrir / elegir |
 | B | Esc / Retroceso | Atrás (en Archivos sube de carpeta; en una sección vuelve a Inicio) |
 | LB / RB | Q / E, RePág / AvPág | Sección anterior / siguiente (da la vuelta) |
-| LT / RT | — | Bajar / subir el volumen 5 % (muestra el aviso). Con un juego abierto no hacen nada: los usa el juego |
-| Home | F1 / Inicio | Abre o cierra el menú Home, **también con un juego abierto** |
+| LT / RT | — | Bajar / subir el volumen **de la consola** 5 % (indicador arriba, `componentes/IndicadorVolumen.qml`). Con un juego abierto no hacen nada: los usa el juego |
+| Home | F1 / Inicio | Abre o cierra el menú Home (al **soltar** Home, si no se apretó otro botón), **también con un juego abierto** |
 | Start | Menú | Abre el menú Home (dentro del menú, lo cierra) |
-| Select + Start + L3 | Super + F12 | Prender / apagar el Modo Entretenimiento (`modo/combo.py`) |
+| Home + Start (1 s) | Super + F12 | Prender el modo desde el escritorio; apagarlo solo desde Inicio (`modo/combo.py`, lee `~/.cache/gen-consola/pantalla`) |
 
 Botones que dependen de la pantalla:
 
@@ -42,7 +42,10 @@ Botones que dependen de la pantalla:
 | Teclado en pantalla | Borrar | Mayúsculas (Start = listo, B = cancelar) |
 | Menú Home | — (◀▶ en Volumen cambia el volumen, A lo silencia) | — |
 
-Select solo se usa en la combinación de salida; R3, L3 y los traseros no tienen acción.
+Select, R3, L3 y los traseros no tienen acción.
+
+La interfaz escribe su pantalla actual en `~/.cache/gen-consola/pantalla` (`inicio`, `juegos`, …, `menu`,
+`dialogo` o `juego` si hay algo abierto); no lo hace con `CONSOLA_PRUEBA=1`.
 
 El teclado solo funciona cuando la ventana tiene el foco (en modo normal lo toma en exclusiva; en
 `CONSOLA_PRUEBA=1` no, para no quitarle el teclado al escritorio).

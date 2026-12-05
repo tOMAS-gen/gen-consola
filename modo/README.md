@@ -5,7 +5,8 @@ Implementa el **contrato 4** de `docs/contratos.md`.
 | Archivo | Qué hace |
 |---|---|
 | `modo.sh` | `on` / `off` / `estado` / `alternar`, todos con `--simular` |
-| `combo.py` | escucha el mando y alterna el modo con **Select + Start + L3** |
+| `combo.py` | escucha el mando: **Home + Start** 1 s entra al modo, o sale si la consola está en Inicio |
+| `audio.py` | sink propio de la consola: busca el de la TV, perfil de la tarjeta, `rutear` streams |
 | `prueba_combo.py` | pruebas del detector de la combinación (`python3 modo/prueba_combo.py`) |
 
 Requisitos (ya instalados en la PC): `bash`, `jq`, `hyprctl` (Hyprland 0.57+, config en Lua), `wpctl` + `pw-dump` (PipeWire/WirePlumber), `qs` (Quickshell), `setsid`, Python 3 (solo librería estándar). **No** hace falta `pactl` (no está instalado).
@@ -35,6 +36,13 @@ Cierra la interfaz y el ayudante (`kill -TERM` al grupo de procesos entero), vue
 
 Después borra `estado.json`. La existencia de ese archivo es lo que define "modo activo".
 
+### Audio propio de la consola
+`on` **no cambia la salida por defecto**. Crea con `pw-loopback` un sink `gen_consola` («Consola (TV)») que reenvía a la salida HDMI de la Samsung, y lanza `python3 modo/audio.py rutear`, que cada segundo manda a ese sink (`pw-metadata <id> target.object gen_consola`) los streams de procesos con `GEN_CONSOLA=1` (todo lo que lanza `backend/accion.py`: mpv, apps) y de juegos de Steam (`SteamAppId`/`SteamGameId` en el entorno). El volumen de la consola (LT/RT, menú Home, Sistema → Sonido) es el de `gen_consola` (`backend/datos.py sink_tv` lo prefiere); el del escritorio no se toca. `off` cierra ambos.
+
+La tarjeta HDMI de la GPU tiene **un solo perfil activo** (Samsung o ViewSonic). Mover la TV la reconecta y WirePlumber a veces pasa al perfil del ViewSonic (el sink de la Samsung desaparece): `on` y `off` guardan y vuelven a poner el perfil (`wpctl set-profile`).
+
+Límite: el audio de Waydroid sale de su propio proceso (no lanzado por la consola) y va por la salida por defecto.
+
 ### Variables de ajuste
 | Variable | Por defecto |
 |---|---|
@@ -62,7 +70,9 @@ Límites conocidos:
 - Si al hacer `on` la TV estaba apagada o en espejo, se la prende como pantalla aparte en `preferred` / escala `auto`.
 - La interfaz (`qs`) tiene que abrir su ventana/capa en la salida `HDMI-A-1` y pedir el foco del teclado ella misma; eso es de `shell/`.
 
-## combo.py: Select + Start + L3
+## combo.py: Home + Start (1 s)
+
+Con el modo apagado ejecuta `modo.sh on`. Con el modo activo ejecuta `modo.sh off` solo si `~/.cache/gen-consola/pantalla` dice `inicio` (o no existe: la interfaz se cayó); si no, la ignora. Home solo lo maneja la interfaz (menú al soltar).
 
 ```sh
 python3 modo/combo.py                        # lanza ayudante/mando.py y lo escucha (lo relanza si se cae)
@@ -89,7 +99,7 @@ Ajustá `GEN` a donde esté el repo. Va **después** de `local mod = "SUPER"`:
 ------------------------------------------------------------------
 local GEN = "/ruta/al/repo/gen-consola"
 
--- Escucha el mando siempre: Select + Start + L3 alterna el modo
+-- Escucha el mando siempre: Home + Start (1 s) entra/sale del modo
 hl.on("hyprland.start", function()
     hl.exec_cmd("python3 " .. GEN .. "/modo/combo.py")
 end)

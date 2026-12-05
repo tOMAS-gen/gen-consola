@@ -55,6 +55,16 @@ Singleton {
         { id: "sistema", nombre: "Sistema", icono: "emblem-system" }
     ]
     property string seccion: "inicio"
+
+    // Pantalla actual para modo/combo.py (~/.cache/gen-consola/pantalla): Home + Start solo saca
+    // del modo si dice "inicio". En CONSOLA_PRUEBA=1 no se escribe (no es la consola de verdad).
+    readonly property string pantallaActual: menuHome ? "menu" : dialogo ? "dialogo"
+            : oculta ? "juego" : seccion
+    onPantallaActualChanged: escribirPantalla()
+    function escribirPantalla() {
+        if (prueba) return;
+        Quickshell.execDetached(["sh", "-c", 'd="${GEN_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/gen-consola}"; mkdir -p "$d" && printf "%s\\n" "$1" > "$d/pantalla"', "sh", pantallaActual]);
+    }
     property bool enLateral: false
     readonly property int indiceSeccion: Math.max(0, secciones.findIndex(s => s.id === seccion))
     function irA(id) { seccion = id; enLateral = false; }
@@ -204,7 +214,7 @@ Singleton {
         actualizarSistema();
     }
     function actualizarSistema() { cSistema.pedir(["datos", "sistema"]); }
-    Component.onCompleted: recargar()
+    Component.onCompleted: { recargar(); escribirPantalla(); }
 
     Consulta {
         id: cJuegos
@@ -302,14 +312,24 @@ Singleton {
         up: "arriba", down: "abajo", left: "izq", right: "der",
         a: "a", b: "b", x: "x", y: "y", lb: "lb", rb: "rb", lt: "lt", rt: "rt", start: "start", select: "select", home: "home"
     })
+    // Home del mando abre el menú al SOLTARLO, y solo si no se apretó otro botón mientras tanto:
+    // Home + Start mantenidos es la combinación de modo/combo.py (entrar/salir del modo).
+    property bool homeApretado: false
+    property bool homeConOtro: false
     function eventoMando(ev) {
+        if (ev.btn === "home" && (ev.ev === "press" || ev.ev === "release")) {
+            if (ev.ev === "press") { homeApretado = true; homeConOtro = false; }
+            else { if (homeApretado && !homeConOtro) entrada("home"); homeApretado = false; }
+            return;
+        }
+        if (ev.ev === "press" && homeApretado) { homeConOtro = true; return; }
         if (ev.ev === "press" || (ev.ev === "repeat" && ["up", "down", "left", "right"].indexOf(ev.btn) >= 0)) {
             const acc = botones[ev.btn];
             if (acc) entrada(acc);
         } else if (ev.ev === "connected") {
             mandoConectado = true; mandoNombre = ev.nombre || "Mando"; mandoBateria = ev.bateria === undefined ? null : ev.bateria;
         } else if (ev.ev === "disconnected") {
-            mandoConectado = false;
+            mandoConectado = false; homeApretado = false;
         }
     }
     Process {

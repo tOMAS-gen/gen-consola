@@ -48,7 +48,9 @@ Steam guarda ese ajuste en su nube/cliente, no en un archivo que se pueda tocar 
 
 ## Activar
 
-- **Con el mando**: **Select + Start + L3** a la vez (prende y apaga). Lo escucha `modo/combo.py`, que
+- **Con el mando**: **Home + Start** mantenidos juntos 1 segundo. Desde el escritorio prende el modo; con el
+  modo activo lo apaga **solo si la consola está en Inicio** (sin juego, película, app ni menú abiertos; con
+  algo abierto se ignora y para salir está el menú Home). Home solo abre el menú. Lo escucha `modo/combo.py`, que
   tiene que estar corriendo siempre.
 - **Con el teclado**: **Super + F12** (prende y apaga).
 - **A mano**: `modo/modo.sh on` (o `alternar`).
@@ -64,13 +66,15 @@ end)
 hl.bind(mod .. " + F12", hl.dsp.exec_cmd(GEN .. "/modo/modo.sh alternar"))
 ```
 
-Al prender: guarda cómo estaban la TV y el audio, pone el audio por la TV, aparta la TV en el layout
+Al prender: guarda cómo estaban la TV y el audio, crea una salida de audio propia de la consola
+(«Consola (TV)», que suena por la TV; la salida por defecto del sistema no cambia y LT/RT solo cambian el
+volumen de la consola), aparta la TV en el layout
 (el mouse no puede entrar), manda fuera de la TV toda ventana que no sea de la consola o un juego, y abre
 la interfaz a pantalla completa en la TV.
 
 ## Volver atrás
 
-- **Select + Start + L3**, **Super + F12**, «Salir del modo» en el menú Home, o `modo/modo.sh off`.
+- **Home + Start** (1 s, desde Inicio), **Super + F12**, «Salir del modo» en el menú Home, o `modo/modo.sh off`.
 - `off` cierra la interfaz, vuelve a poner la salida de audio que había y deja la TV exactamente como
   estaba (extendida, apagada o en espejo).
 - Si algo quedó raro: `modo/modo.sh estado` muestra el estado guardado; `hyprctl reload` vuelve a la
