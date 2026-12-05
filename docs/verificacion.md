@@ -11,10 +11,10 @@ Cómo mirar mientras se prueba (sin tocar nada): `hyprctl clients -j | jq -c '.[
 
 | Prueba | Resultado |
 |---|---|
-| `python3 -m unittest discover -s backend/tests` | |
-| `python3 -m unittest ayudante/test_puntero.py ayudante/test_mando.py` | |
-| `python3 modo/prueba_ventanas.py` (clasificador en el Lua de Hyprland) | |
-| `python3 modo/prueba_combo.py` | |
+| `python3 -m unittest discover -s backend/tests` | OK 5/12/2026 (52 pruebas) |
+| `python3 -m unittest ayudante/test_puntero.py ayudante/test_mando.py` | OK 5/12/2026 (44 pruebas) |
+| `python3 modo/prueba_ventanas.py` (clasificador en el Lua de Hyprland) | OK 5/12/2026 (4 pruebas, 29 casos) |
+| `python3 modo/prueba_combo.py` | OK 5/12/2026 |
 | XTest no mueve el cursor de Hyprland (`xdotool mousemove` + `hyprctl cursorpos`) | OK 5/12/2026: X pasó de y=654 a 660, `cursorpos` siguió en 1258, 614 |
 
 ## Flujos con el modo activo
