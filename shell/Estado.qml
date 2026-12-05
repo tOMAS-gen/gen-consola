@@ -25,7 +25,10 @@ Singleton {
     readonly property string pantalla: Quickshell.env("CONSOLA_PANTALLA") || preferencias.salida_tv || "HDMI-A-1"
     readonly property string nombreUsuario: Quickshell.env("CONSOLA_USUARIO") || preferencias.nombre_usuario || "Tomi"
     readonly property string fondo: expandir(preferencias.fondo || "~/.config/background")
-    readonly property var carpetas: (preferencias.carpetas_video || ["~/Videos", "~/Descargas"]).map(c => {
+    // CONSOLA_CARPETAS="~/a:~/b" reemplaza las carpetas de las preferencias (útil para pruebas).
+    readonly property var carpetas: ((Quickshell.env("CONSOLA_CARPETAS") || "").split(":").filter(x => x).length
+            ? Quickshell.env("CONSOLA_CARPETAS").split(":").filter(x => x)
+            : (preferencias.carpetas_video || ["~/Videos", "~/Descargas"])).map(c => {
         const ruta = typeof c === "string" ? c : c.ruta;
         return { ruta: expandir(ruta), nombre: (typeof c === "string" ? null : c.nombre) || ruta.replace(/\/$/, "").split("/").pop() };
     })
@@ -75,10 +78,56 @@ Singleton {
     function entrada(accion) {
         if (accion === "home") { menuHome = !menuHome; return; }
         if (menuHome) { entradaMenu(accion); return; }
+        if (dialogo) { manejarDialogo(accion); return; }
         if (oculta) return;                  // con algo abierto solo importa Home
         entradaInterfaz(accion);
     }
     function volverAlInicio() { menuHome = false; oculta = false; irA("inicio"); }
+
+    // ---------- Diálogo modal (hoy: instalar un APK) ----------
+    // fase: "confirmar" → "instalando" → "listo" | "error". Mientras está abierto se lleva la entrada.
+    property var dialogo: null       // { tipo: "apk", ruta, nombre, fase, mensaje, paquete, nombreApp }
+    property int dialogoBoton: 0     // botón enfocado (0 = principal)
+    readonly property var botonesDialogo: !dialogo ? [] : ({
+        confirmar: [["A", "Instalar"], ["B", "Cancelar"]],
+        instalando: [],
+        listo: dialogo.paquete ? [["A", "Abrir"], ["B", "Cerrar"]] : [["B", "Cerrar"]],
+        error: [["B", "Cerrar"]]
+    })[dialogo.fase] || []
+    function abrirDialogo(d) { dialogoBoton = 0; dialogo = d; }
+    function cerrarDialogo() { dialogo = null; }
+    function faseDialogo(fase, extra) { dialogo = Object.assign({}, dialogo, { fase: fase }, extra || {}); dialogoBoton = 0; }
+    function pedirInstalarApk(ruta, nombre) {
+        abrirDialogo({ tipo: "apk", ruta: ruta, nombre: nombre, fase: "confirmar", mensaje: "", paquete: "" });
+    }
+    function manejarDialogo(acc) {
+        if (!dialogo || dialogo.fase === "instalando") return;      // no se cancela a mitad
+        const n = botonesDialogo.length;
+        if (acc === "izq") { dialogoBoton = Math.max(0, dialogoBoton - 1); return; }
+        if (acc === "der") { dialogoBoton = Math.min(n - 1, dialogoBoton + 1); return; }
+        if (acc === "b") { cerrarDialogo(); return; }
+        if (acc !== "a") return;
+        const boton = (botonesDialogo[dialogoBoton] || [])[1];
+        if (boton === "Instalar") instalarApk();
+        else if (boton === "Abrir") {
+            const app = { tipo: "app", origen: "android", id: dialogo.paquete, nombre: dialogo.nombreApp || dialogo.paquete };
+            cerrarDialogo();
+            lanzar(app);
+        } else cerrarDialogo();
+    }
+    function instalarApk() {
+        faseDialogo("instalando", { mensaje: "Si Android estaba apagado, puede tardar hasta un minuto." });
+        accion(["instalar", "apk", dialogo.ruta], d => {
+            if (d.simulado) { faseDialogo("listo", { mensaje: "Simulado: no se instaló nada (modo prueba).", paquete: "" }); return; }
+            cApps.pedir(["datos", "apps"]);              // refrescar Aplicaciones
+            if (!d.paquete) { faseDialogo("listo", { mensaje: "Ya estaba instalada: se actualizó.", paquete: "" }); return; }
+            faseDialogo("listo", { paquete: d.paquete, nombreApp: d.nombre || d.paquete,
+                                   mensaje: (d.nombre || d.paquete) + " ya está en Aplicaciones → Android." });
+        }, err => {
+            const textos = { "waydroid-no-instalado": "Waydroid no está instalado." };
+            faseDialogo("error", { mensaje: textos[err] || err });
+        });
+    }
 
     // ---------- Avisos ----------
     property string aviso: ""
@@ -174,18 +223,21 @@ Singleton {
 
     readonly property string mensajeAndroid: avisoAndroid === "waydroid-no-instalado"
         ? "Waydroid no está instalado. Cuando lo instales («sudo dnf install waydroid» y «sudo waydroid init») las apps de Android aparecen acá."
-        : avisoAndroid ? "Android: " + avisoAndroid : "No hay apps de Android instaladas."
+        : avisoAndroid === "waydroid-detenido" ? "Android (Waydroid) está apagado. Se enciende solo al instalar un APK o con «waydroid session start»."
+        : avisoAndroid ? "Android: " + avisoAndroid
+        : "No hay apps de Android instaladas. Descargá un .apk y abrilo desde Archivos para instalarlo."
 
     // ---------- Acciones (contrato 3) ----------
     Component { id: compAccion; Consulta {} }
-    function accion(args, alTerminar) {
+    function accion(args, alTerminar, alFallar) {
         const c = compAccion.createObject(e);
+        const fallar = err => { if (alFallar) alFallar(err); else e.avisar(err); };
         c.resultado.connect(d => {
-            if (d && d.ok === false) e.avisar(d.error || "No se pudo: " + args.join(" "));
+            if (d && d.ok === false) fallar(d.error || "No se pudo: " + args.join(" "));
             else if (alTerminar) alTerminar(d || {});
             c.destroy();
         });
-        c.fallo.connect(err => { e.avisar(err); c.destroy(); });
+        c.fallo.connect(err => { fallar(err); c.destroy(); });
         c.pedir(["accion"].concat(args));
     }
 

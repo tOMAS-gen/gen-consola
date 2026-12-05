@@ -20,7 +20,7 @@ Item {
 
     readonly property var carpetas: Estado.carpetas
     readonly property var pistas: zona === "lista"
-        ? [["A", "Abrir"], ["B", ruta !== raiz ? "Subir" : "Carpetas"], ["⌂", "Menú"]]
+        ? [["A", (entradas[indice] || {}).tipo === "apk" ? "Instalar" : "Abrir"], ["B", ruta !== raiz ? "Subir" : "Carpetas"], ["⌂", "Menú"]]
         : [["A", "Abrir"], ["B", "Atrás"], ["⌂", "Menú"]]
 
     function abrirCarpeta(r) {
@@ -72,7 +72,8 @@ Item {
             if (!e) return true;
             if (e.tipo === "carpeta") abrirCarpeta(e.ruta);
             else if (e.tipo === "video") Estado.lanzar(Estado.normalizar({ tipo: "archivo", ruta: e.ruta, nombre: e.nombre }));
-            else Estado.avisar("Por ahora solo se abren videos");
+            else if (e.tipo === "apk") Estado.pedirInstalarApk(e.ruta, e.nombre);
+            else Estado.avisar("Por ahora solo se abren videos y se instalan APK");
             return true;
         }
         return false;
@@ -155,11 +156,11 @@ Item {
                 required property var modelData
                 required property int index
                 width: lista.width - 2 * Tema.u
-                icono: modelData.tipo === "carpeta" ? "folder" : modelData.tipo === "video" ? "video-x-generic" : ""
+                icono: ({ carpeta: "folder", video: "video-x-generic", apk: "package-x-generic" })[modelData.tipo] || ""
                 texto: modelData.nombre
                 detalle: modelData.tipo === "carpeta" ? "" : (modelData.tamano / 1048576 >= 1024
                     ? (modelData.tamano / 1073741824).toFixed(1) + " GB" : (modelData.tamano / 1048576).toFixed(1) + " MB")
-                opacity: enfocado || modelData.tipo === "carpeta" || modelData.tipo === "video" ? 1 : 0.55
+                opacity: enfocado || ["carpeta", "video", "apk"].indexOf(modelData.tipo) >= 0 ? 1 : 0.55
                 enfocado: s.activa && !Estado.enLateral && s.zona === "lista" && s.indice === index
                 onActivado: { s.indice = index; s.zona = "lista"; s.manejar("a"); }
             }

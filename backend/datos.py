@@ -207,14 +207,57 @@ def waydroid_instalado():
     return shutil.which("waydroid") is not None
 
 
+# Paquetes de sistema de la imagen de Waydroid (LineageOS/AOSP): no se muestran en la consola.
+PREFIJOS_SISTEMA_ANDROID = ("com.android.", "org.lineageos.", "android.", "com.google.android.inputmethod",
+                            "org.chromium.webview", "com.waydroid.")
+
+
+def es_app_de_sistema(paquete):
+    return paquete.startswith(PREFIJOS_SISTEMA_ANDROID)
+
+
+def parsear_waydroid_apps(texto):
+    """Salida de 'waydroid app list' → [{"paquete", "nombre"}]."""
+    apps, actual = [], {}
+    for linea in (texto or "").splitlines():
+        if linea.startswith("Name:"):
+            actual = {"nombre": linea.split(":", 1)[1].strip()}
+        elif linea.startswith("packageName:") and actual is not None:
+            actual["paquete"] = linea.split(":", 1)[1].strip()
+            apps.append(actual)
+            actual = {}
+    return apps
+
+
+def waydroid_apps(timeout=15):
+    """Apps instaladas en Waydroid o None si la sesión no responde.
+    Guarda la última lista buena para mostrarla cuando la sesión está detenida."""
+    cache = dir_estado() / "waydroid-apps.json"
+    salida = ejecutar(["waydroid", "app", "list"], timeout=timeout)
+    if salida is not None and "packageName:" in salida:
+        lista = parsear_waydroid_apps(salida)
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(lista, ensure_ascii=False))
+        except OSError:
+            pass
+        return lista, False
+    guardada = leer_json(cache, None)
+    return guardada, True
+
+
 def apps():
     curadas = leer_json(dir_config() / "apps.json", [])
     lista = []
     hay_waydroid = waydroid_instalado()
     if not hay_waydroid:
         lista.append({"aviso": "waydroid-no-instalado"})
+    android_curadas = {}
     for a in curadas:
         origen, app_id = a.get("origen"), a.get("id")
+        if origen == "android":
+            android_curadas[app_id] = a  # solo da nombre/ícono; se muestra si está instalada
+            continue
         if not app_id:
             continue
         if origen == "desktop":
@@ -228,16 +271,26 @@ def apps():
         elif origen == "web":
             lista.append({"id": app_id, "nombre": a.get("nombre") or app_id, "origen": "web",
                           "icono": resolver_icono(a.get("icono"))})
-        elif origen == "android" and hay_waydroid:
-            icono = a.get("icono") or str(Path.home() / ".local/share/waydroid/data/icons"
-                                          / f"{app_id}.png")
-            lista.append({"id": app_id, "nombre": a.get("nombre") or app_id, "origen": "android",
-                          "icono": resolver_icono(icono)})
+    if hay_waydroid:
+        instaladas, _ = waydroid_apps()
+        if instaladas is None:
+            lista.insert(0, {"aviso": "waydroid-detenido"})
+            instaladas = []
+        for app in instaladas:
+            paquete = app.get("paquete")
+            if not paquete or es_app_de_sistema(paquete):
+                continue
+            c = android_curadas.get(paquete, {})
+            icono = c.get("icono") or str(Path.home() / ".local/share/waydroid/data/icons"
+                                          / f"{paquete}.png")
+            lista.append({"id": paquete, "nombre": c.get("nombre") or app.get("nombre") or paquete,
+                          "origen": "android", "icono": resolver_icono(icono)})
     return lista
 
 
 # ================================================================ Archivos
 EXTENSIONES = {
+    "apk": {"apk"},
     "video": {"mp4", "mkv", "avi", "mov", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "ts", "m2ts"},
     "audio": {"mp3", "flac", "ogg", "opus", "wav", "m4a", "aac", "wma"},
     "imagen": {"jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "avif", "heic"},
