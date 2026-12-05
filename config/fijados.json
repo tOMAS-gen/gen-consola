@@ -1,0 +1,5 @@
+[
+  {"tipo": "juego", "origen": "steam", "id": "730", "nombre": "Counter-Strike 2"},
+  {"tipo": "app", "origen": "web", "id": "youtube", "nombre": "YouTube"},
+  {"tipo": "archivo", "nombre": "Videos", "ruta": "~/Videos"}
+]

@@ -1,0 +1,11 @@
+"AppState"
+{
+	"appid"		"730"
+	"name"		"Counter-Strike 2"
+	"LastPlayed"		"1700000000"
+	// comentario que debe ignorarse
+	"UserConfig"
+	{
+		"language"		"latam"
+	}
+}
