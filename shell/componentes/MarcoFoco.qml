@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import ".."
 
-// Contorno ámbar + brillo del elemento enfocado. Se pone como hijo del elemento y lo rodea.
+// Contorno violeta y sombra del elemento enfocado. Se pone como hijo del elemento y lo rodea.
 // Uso:  MarcoFoco { activo: miMosaico.enfocado; radio: Tema.radio }
 Item {
     id: m
@@ -18,15 +18,15 @@ Item {
     RectangularShadow {
         anchors.fill: parent
         radius: m.radio + Tema.separacionFoco
-        blur: 3 * Tema.u
+        blur: 0.55 * Tema.u
         spread: 0
-        color: Tema.brilloFoco
+        color: Tema.sombra
     }
     Rectangle {
         anchors.fill: parent
         radius: m.radio + Tema.separacionFoco + Tema.grosorFoco
         color: "transparent"
         border.width: Tema.grosorFoco
-        border.color: Tema.acento
+        border.color: Tema.foco
     }
 }

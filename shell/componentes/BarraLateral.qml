@@ -6,7 +6,13 @@ import ".."
 Rectangle {
     id: b
     width: Tema.anchoLateral
-    color: Tema.velo
+    color: Tema.barra
+
+    Rectangle {
+        anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+        width: 1
+        color: Tema.borde
+    }
 
     Column {
         anchors { top: parent.top; topMargin: 3 * Tema.u; horizontalCenter: parent.horizontalCenter }
@@ -21,15 +27,15 @@ Rectangle {
                 MarcoFoco { activo: parent.activa && Estado.enLateral && !Estado.menuHome; radio: width / 2 }
                 Rectangle {
                     anchors.fill: parent; radius: width / 2
-                    color: parent.activa ? Qt.rgba(1, 0.678, 0.4, 0.16) : "transparent"
+                    color: parent.activa ? Tema.resalte : area.containsMouse ? Tema.botonHover : Tema.boton
                     Behavior on color { ColorAnimation { duration: Tema.animRapida } }
                 }
                 Icono {
                     anchors.centerIn: parent
                     nombre: modelData.icono; tam: 2.2
-                    color: parent.activa ? Tema.acento : Tema.texto
+                    color: parent.activa ? Tema.acentoBarra : Tema.texto
                 }
-                MouseArea { anchors.fill: parent; onClicked: Estado.irA(modelData.id) }
+                MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: Estado.irA(modelData.id) }
             }
         }
     }
@@ -39,7 +45,7 @@ Rectangle {
         Icono {
             anchors.horizontalCenter: parent.horizontalCenter
             nombre: "input-gaming"; tam: 1.4
-            color: Estado.mandoConectado ? Tema.acento : Tema.tenue
+            color: Estado.mandoConectado ? Tema.acentoBarra : Tema.tenue
         }
         Reloj { anchors.horizontalCenter: parent.horizontalCenter; tam: 1.4 }
     }

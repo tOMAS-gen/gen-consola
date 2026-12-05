@@ -118,7 +118,10 @@ Item {
 
     TituloSeccion { x: Tema.margenContenido; y: 3 * Tema.u; titulo: "Sistema" }
 
+    Tarjeta { anchors.fill: menuCategorias; anchors.margins: -Tema.u }
+
     Column {
+        id: menuCategorias
         x: Tema.margenContenido; y: 9 * Tema.u
         width: 24 * Tema.u
         spacing: 0.8 * Tema.u
@@ -137,7 +140,10 @@ Item {
         }
     }
 
+    Tarjeta { anchors.fill: ajustes; anchors.margins: -Tema.u }
+
     Column {
+        id: ajustes
         x: Tema.margenContenido + 27 * Tema.u; y: 9 * Tema.u
         width: parent.width - x - Tema.margenDerecho
         spacing: 1 * Tema.u
@@ -168,6 +174,7 @@ Item {
                     detalle: modelData.valor || ""
                     enfocado: parent.foco
                     seleccionado: true
+                    radio: height / 2
                     onActivado: s.elegir(modelData.clave)
                 }
             }

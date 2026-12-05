@@ -75,7 +75,7 @@ Item {
     Texto {
         x: Tema.margenContenido; y: 3 * Tema.u
         text: Estado.nombreUsuario ? "Hola, " + Estado.nombreUsuario : "Inicio"
-        tam: 2.6; font.weight: Font.ExtraBold
+        tam: 2.6; font.weight: Font.Bold
     }
 
     // Grilla 2fr 1fr 1fr 1fr × 2 filas de 12u
@@ -122,7 +122,7 @@ Item {
             Texto { text: "Fijados"; tam: 1.6; font.weight: Font.DemiBold; color: Tema.tenue }
             Texto {
                 text: s.zona === "fijados" && s.enfocado ? "·  " + s.enfocado.nombre : ""
-                tam: 1.6; color: Tema.acento
+                tam: 1.6; color: Tema.textoActivo
             }
         }
         Row {

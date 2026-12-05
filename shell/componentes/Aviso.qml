@@ -11,9 +11,9 @@ Rectangle {
     width: Math.min(parent.width * 0.6, t.implicitWidth + 4 * Tema.u)
     height: 4.2 * Tema.u
     radius: height / 2
-    color: Tema.panel
-    border.color: Qt.rgba(1, 0.678, 0.4, 0.45)
-    border.width: Math.max(1, 0.15 * Tema.u)
+    color: Tema.fondoAviso
+    border.color: Tema.borde
+    border.width: 1
     z: 100
     Behavior on y { NumberAnimation { duration: Tema.animNormal; easing.type: Easing.OutCubic } }
     Texto { id: t; anchors.centerIn: parent; width: Math.min(implicitWidth, a.width - 3 * Tema.u); text: a.texto; tam: 1.5 }

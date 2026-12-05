@@ -13,7 +13,8 @@ Row {
             spacing: 0.5 * Tema.u
             Rectangle {
                 width: Math.max(2 * Tema.u, tecla.implicitWidth + 0.8 * Tema.u); height: 2 * Tema.u; radius: height / 2
-                color: Qt.rgba(1, 1, 1, 0.14)
+                color: Tema.boton
+                border.color: Tema.borde
                 anchors.verticalCenter: parent.verticalCenter
                 Texto { id: tecla; anchors.centerIn: parent; text: modelData[0]; tam: 1.1; font.bold: true }
             }

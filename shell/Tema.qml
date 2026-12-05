@@ -2,34 +2,33 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Tema central de gen-consola (estilo «B · Forja» de docs/bocetos.html).
-// Todo color, medida, radio y duración de animación sale de acá: para cambiar el estilo,
-// tocá este archivo y no los componentes.
+// Paleta de la barra y los paneles de Quickshell, con medidas para la TV.
 Singleton {
-    id: t
-
-    // ---------- Paleta (boceto) ----------
-    readonly property color fondo: "#140A05"        // --b0
-    readonly property color panel: "#211C19"        // --b1
-    readonly property color panel2: "#2C211B"       // --b2
-    readonly property color acento: "#FFAD66"       // --ac  (foco, selección)
-    readonly property color brasa: "#C3561D"        // --em
-    readonly property color oro: "#F3AA3D"          // --au
-    readonly property color texto: "#F6EADF"        // --tx
-    readonly property color tenue: Qt.rgba(0.965, 0.918, 0.875, 0.62)   // --tn
-    readonly property color textoSobreAcento: "#211C19"
-
+    readonly property color barra: "#211C19"
+    readonly property color acentoBarra: "#FFAD66"
+    readonly property color acento: "#9141ac"
+    readonly property color seleccion: "#72457e"
+    readonly property color seleccionHover: "#83518e"
+    readonly property color fondo: "#1a1717"
+    readonly property color fondoPanel: "#f21c1715"
+    readonly property color fondoAviso: Qt.rgba(0.12, 0.12, 0.13, 0.95)
     readonly property color tarjeta: Qt.rgba(1, 1, 1, 0.07)
-    readonly property color tarjetaFuerte: Qt.rgba(1, 1, 1, 0.12)
     readonly property color borde: Qt.rgba(1, 1, 1, 0.08)
-    readonly property color brilloFoco: Qt.rgba(1, 0.678, 0.4, 0.45)
-    readonly property color velo: Qt.rgba(0.078, 0.039, 0.02, 0.75)      // barra lateral, paneles sobre el fondo
-    readonly property color veloMenu: Qt.rgba(0.129, 0.11, 0.098, 0.94)  // menú Home
+    readonly property color boton: Qt.rgba(1, 1, 1, 0.10)
+    readonly property color botonHover: Qt.rgba(1, 1, 1, 0.17)
+    readonly property color resalte: Qt.rgba(1, 1, 1, 0.12)
+    readonly property color riel: Qt.rgba(1, 1, 1, 0.15)
+    readonly property color texto: "#ffffff"
+    readonly property color tenue: Qt.rgba(1, 1, 1, 0.60)
+    readonly property color textoActivo: "#e6c6ef"
+    readonly property color foco: "#e5a9f4"
+    readonly property color sombra: Qt.rgba(0, 0, 0, 0.52)
+    readonly property color veloFondo: Qt.rgba(0.10, 0.09, 0.09, 0.70)
 
-    // Degradés para mosaicos sin imagen (.g1 … .g6 del boceto)
+    // Variaciones de las superficies de GNOME para mosaicos sin portada.
     readonly property var degradados: [
-        ["#C3561D", "#582912"], ["#F3AA3D", "#9D5626"], ["#6D4B29", "#2C211B"],
-        ["#9D5626", "#3A1A0C"], ["#725F45", "#211C19"], ["#8A2F12", "#2A0F06"]
+        ["#4b3651", "#251c29"], ["#43394b", "#27212e"], ["#40363a", "#261f23"],
+        ["#44343f", "#262027"], ["#3e3c46", "#26242d"], ["#4a3547", "#291f2b"]
     ]
     function degradado(i) { return degradados[((i % degradados.length) + degradados.length) % degradados.length]; }
     // Índice de degradado estable a partir de un texto (para que cada app tenga siempre el mismo color)
@@ -52,10 +51,11 @@ Singleton {
     readonly property real margenContenido: 10 * u   // izquierda del contenido (después de la barra)
     readonly property real margenDerecho: 3 * u
     readonly property real separacion: 1.3 * u
+    readonly property real radioPanel: 1.65 * u
     readonly property real radio: 1.2 * u
     readonly property real radioChico: 1 * u
-    readonly property real grosorFoco: 0.3 * u
-    readonly property real separacionFoco: 0.3 * u
+    readonly property real grosorFoco: 0.2 * u
+    readonly property real separacionFoco: 0.15 * u
 
     readonly property real textoTitulo: 2.6 * u
     readonly property real textoGrande: 2.2 * u
@@ -63,8 +63,8 @@ Singleton {
     readonly property real textoChico: 1.3 * u
 
     // ---------- Animaciones ----------
-    readonly property int animRapida: 140
-    readonly property int animNormal: 220
-    readonly property int animLenta: 380
-    readonly property real escalaFoco: 1.04
+    readonly property int animRapida: 120
+    readonly property int animNormal: 200
+    readonly property int animLenta: 260
+    readonly property real escalaFoco: 1.025
 }

@@ -62,11 +62,12 @@ PanelWindow {
             anchors.fill: imgFondo
             source: imgFondo
             blurEnabled: true; blurMax: 64; blur: 1.0
-            brightness: -0.35
+            brightness: -0.25
+            saturation: -0.30
             opacity: imgFondo.status === Image.Ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Tema.animLenta } }
         }
-        Rectangle { anchors.fill: parent; color: Qt.rgba(0.078, 0.039, 0.02, 0.45) }
+        Rectangle { anchors.fill: parent; color: Tema.veloFondo }
     }
 
     // ---- Secciones (todas cargadas; la activa aparece con fundido + desplazamiento) ----

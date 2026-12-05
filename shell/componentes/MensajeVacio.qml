@@ -17,7 +17,12 @@ Rectangle {
         id: col
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 1.8 * Tema.u }
         spacing: 1.5 * Tema.u
-        Icono { nombre: m.icono; tam: 3; color: Tema.acento; anchors.verticalCenter: parent.verticalCenter }
+        Rectangle {
+            width: 4.3 * Tema.u; height: width; radius: width / 2
+            color: Tema.resalte
+            anchors.verticalCenter: parent.verticalCenter
+            Icono { anchors.centerIn: parent; nombre: m.icono; tam: 2 }
+        }
         Column {
             width: parent.width - 6 * Tema.u
             spacing: 0.4 * Tema.u

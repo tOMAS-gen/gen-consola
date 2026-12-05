@@ -93,7 +93,10 @@ Item {
     TituloSeccion { x: Tema.margenContenido; y: 3 * Tema.u; titulo: "Archivos" }
 
     // ---- Carpetas configuradas ----
+    Tarjeta { anchors.fill: menuCarpetas; anchors.margins: -Tema.u }
+
     Column {
+        id: menuCarpetas
         x: Tema.margenContenido; y: 9 * Tema.u
         width: 22 * Tema.u
         spacing: 0.8 * Tema.u
@@ -135,6 +138,8 @@ Item {
             texto: s.existe ? "No hay archivos para mostrar." : s.ruta + " no existe o no se pudo leer. Las carpetas se eligen en config/preferencias.json."
         }
 
+        Tarjeta { anchors.fill: lista; visible: s.entradas.length > 0 }
+
         ListView {
             id: lista
             anchors { top: migas.bottom; topMargin: 1 * Tema.u; left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -154,7 +159,7 @@ Item {
                 texto: modelData.nombre
                 detalle: modelData.tipo === "carpeta" ? "" : (modelData.tamano / 1048576 >= 1024
                     ? (modelData.tamano / 1073741824).toFixed(1) + " GB" : (modelData.tamano / 1048576).toFixed(1) + " MB")
-                opacity: modelData.tipo === "carpeta" || modelData.tipo === "video" ? 1 : 0.55
+                opacity: enfocado || modelData.tipo === "carpeta" || modelData.tipo === "video" ? 1 : 0.55
                 enfocado: s.activa && !Estado.enLateral && s.zona === "lista" && s.indice === index
                 onActivado: { s.indice = index; s.zona = "lista"; s.manejar("a"); }
             }

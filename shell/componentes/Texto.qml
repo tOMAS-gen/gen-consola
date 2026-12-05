@@ -8,5 +8,5 @@ Text {
     font.family: Tema.fuente
     font.pixelSize: Math.max(8, tam * Tema.u)
     elide: Text.ElideRight
-    renderType: Text.QtRendering
+    renderType: Text.NativeRendering
 }

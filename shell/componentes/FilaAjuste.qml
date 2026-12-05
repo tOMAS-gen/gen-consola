@@ -14,30 +14,52 @@ Item {
     implicitHeight: (progreso >= 0 ? 6 : 4.6) * Tema.u
 
     MarcoFoco { activo: f.enfocado; radio: Tema.radio }
-    Rectangle { anchors.fill: parent; radius: Tema.radio; color: f.enfocado ? Tema.tarjetaFuerte : Tema.tarjeta }
+    Rectangle {
+        anchors.fill: parent
+        radius: Tema.radio
+        border.color: Tema.borde
+        color: f.enfocado ? Tema.resalte : Tema.tarjeta
+        Behavior on color { ColorAnimation { duration: Tema.animRapida } }
+    }
 
     Texto {
         id: lbl
         anchors { left: parent.left; leftMargin: 1.8 * Tema.u; top: parent.top; topMargin: 1.4 * Tema.u }
+        width: Math.min(implicitWidth, f.width * 0.53)
         text: f.etiqueta; tam: 1.6
     }
-    Texto {
+    Row {
+        id: valorFila
         anchors { right: parent.right; rightMargin: 1.8 * Tema.u; verticalCenter: lbl.verticalCenter }
-        width: Math.min(implicitWidth, f.width - lbl.implicitWidth - 5 * Tema.u)
-        horizontalAlignment: Text.AlignRight
-        text: f.cambiable ? "‹  " + f.valor + "  ›" : f.valor
-        tam: 1.6; font.bold: true
-        color: f.destacado || f.enfocado && f.cambiable ? Tema.acento : f.cambiable ? Tema.texto : Tema.tenue
+        spacing: 0.5 * Tema.u
+        readonly property color colorValor: f.destacado || f.enfocado && f.cambiable
+            ? Tema.textoActivo : f.cambiable ? Tema.texto : Tema.tenue
+
+        Icono {
+            visible: f.cambiable
+            anchors.verticalCenter: parent.verticalCenter
+            nombre: "go-previous"
+            tam: 1
+            color: valorFila.colorValor
+        }
+        Texto {
+            width: Math.min(implicitWidth, Math.max(0, f.width - lbl.width - (f.cambiable ? 7.3 : 4.3) * Tema.u))
+            text: f.valor
+            tam: 1.6
+            font.bold: true
+            color: valorFila.colorValor
+        }
+        Icono {
+            visible: f.cambiable
+            anchors.verticalCenter: parent.verticalCenter
+            nombre: "go-next"
+            tam: 1
+            color: valorFila.colorValor
+        }
     }
-    Rectangle {
+    Deslizador {
         visible: f.progreso >= 0
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1.8 * Tema.u; bottomMargin: 1.3 * Tema.u }
-        height: 0.7 * Tema.u; radius: height / 2
-        color: Qt.rgba(1, 1, 1, 0.15)
-        Rectangle {
-            width: parent.width * Math.max(0, Math.min(1, f.progreso)); height: parent.height; radius: parent.radius
-            color: Tema.acento
-            Behavior on width { NumberAnimation { duration: Tema.animRapida } }
-        }
+        valor: f.progreso
     }
 }

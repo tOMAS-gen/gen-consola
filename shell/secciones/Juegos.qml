@@ -41,7 +41,7 @@ Item {
         x: Tema.margenContenido; y: 7.4 * Tema.u
         width: parent.width - Tema.margenContenido - Tema.margenDerecho
         visible: s.enfocado !== null
-        Texto { width: parent.width; text: s.enfocado ? s.enfocado.nombre : ""; tam: 2.2; font.bold: true; color: Tema.acento }
+        Texto { width: parent.width; text: s.enfocado ? s.enfocado.nombre : ""; tam: 2.2; font.bold: true; color: Tema.textoActivo }
         Texto { width: parent.width; text: s.enfocado ? s.enfocado.subtitulo : ""; tam: 1.3; color: Tema.tenue }
     }
 

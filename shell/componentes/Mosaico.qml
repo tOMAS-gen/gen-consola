@@ -3,7 +3,7 @@ import QtQuick.Effects
 import ".."
 
 // Mosaico de la grilla (juego, app, sección, archivo). Muestra imagen si hay; si no, un degradado
-// del tema con ícono. Al enfocarse crece un poco y muestra el contorno ámbar.
+// del tema con ícono. Al enfocarse crece un poco y muestra el contorno violeta.
 //   item       objeto resuelto por Estado.resolver() o del catálogo ({nombre, subtitulo, imagen, icono})
 //   imagen     ruta a usar (por defecto item.imagen); para mosaicos grandes se pasa item.heroe
 //   etiqueta   mostrar nombre/subtítulo abajo a la izquierda
@@ -67,7 +67,7 @@ Item {
             visible: m.iconoCentral && foto.status !== Image.Ready && logo.status !== Image.Ready
             nombre: m.item ? (m.item.icono || "") : ""
             tam: Math.min(m.width, m.height) / Tema.u * 0.32
-            color: Qt.rgba(1, 1, 1, 0.85)
+            color: Tema.texto
         }
         Rectangle {   // sombreado para que se lea la etiqueta
             anchors.fill: parent
@@ -97,5 +97,13 @@ Item {
     }
     Rectangle { id: mascara; anchors.fill: parent; radius: m.radio; visible: false; layer.enabled: true }
 
-    MouseArea { anchors.fill: parent; onClicked: m.activado() }
+    Rectangle {
+        anchors.fill: parent
+        radius: m.radio
+        color: area.containsMouse ? Tema.tarjeta : "transparent"
+        border.color: area.containsMouse ? Tema.botonHover : Tema.borde
+        Behavior on color { ColorAnimation { duration: Tema.animRapida } }
+    }
+
+    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: m.activado() }
 }

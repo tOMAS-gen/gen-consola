@@ -62,11 +62,13 @@ PanelWindow {
     Rectangle {
         id: panel
         width: 30 * Tema.u
-        height: parent.height
-        x: Estado.menuHome ? 0 : -width
+        y: Tema.u
+        height: parent.height - 2 * y
+        x: Estado.menuHome ? Tema.u : -width
         Behavior on x { NumberAnimation { duration: Tema.animNormal; easing.type: Easing.OutCubic } }
-        color: Tema.veloMenu
-        Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 0.2 * Tema.u; color: Qt.rgba(1, 0.678, 0.4, 0.35) }
+        color: Tema.fondoPanel
+        radius: Tema.radioPanel
+        border.color: Tema.borde
 
         focus: true
         Keys.onPressed: ev => {
@@ -82,7 +84,7 @@ PanelWindow {
             Texto {
                 width: parent.width
                 text: Estado.enCurso ? Estado.enCurso.nombre : "Nada abierto"
-                tam: 2.2; font.weight: Font.ExtraBold
+                tam: 2.2; font.weight: Font.Bold
             }
             Item { width: 1; height: 0.5 * Tema.u }
             FilaAjuste {
@@ -99,10 +101,11 @@ PanelWindow {
                     required property var modelData
                     required property int index
                     width: parent.width
+                    radio: height / 2
                     icono: modelData.icono
                     texto: modelData.texto
                     enfocado: Estado.menuHome && m.indice === index + 1
-                    opacity: modelData.id === "cerrar" && !Estado.enCurso ? 0.5 : 1
+                    opacity: !enfocado && modelData.id === "cerrar" && !Estado.enCurso ? 0.5 : 1
                     onActivado: m.elegir(modelData.id)
                 }
             }
@@ -110,7 +113,7 @@ PanelWindow {
         Row {
             anchors { left: parent.left; bottom: parent.bottom; margins: 2.5 * Tema.u }
             spacing: 0.8 * Tema.u
-            Icono { nombre: "input-gaming"; tam: 1.4; color: Estado.mandoConectado ? Tema.acento : Tema.tenue; anchors.verticalCenter: parent.verticalCenter }
+            Icono { nombre: "input-gaming"; tam: 1.4; color: Estado.mandoConectado ? Tema.acentoBarra : Tema.tenue; anchors.verticalCenter: parent.verticalCenter }
             Texto {
                 anchors.verticalCenter: parent.verticalCenter
                 tam: 1.3; color: Tema.tenue
