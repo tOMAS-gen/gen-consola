@@ -168,12 +168,21 @@ es parte de un juego de Steam, aunque sea el lanzador de Rockstar bajo Proton):
 | Steam «Big Picture» (título) | TV, escritorio 10, pantalla completa, foco |
 | Steam «Iniciando…», shaders de Vulkan, «… de todos modos», «Steam - Error», opciones de lanzamiento, Cloud | TV, flotante, centrada, foco, etiqueta `gen-mando` |
 | Lanzador o anticheat del juego (título: Launcher, Rockstar, EA, Ubisoft, Battle.net, EasyAntiCheat, BattlEye, Setup…; o ventana flotante del juego) | igual que la anterior |
-| Steam: principal («Steam»), «Lista de amigos», chats, y cualquier otra de Steam | `special:gen-steam` (oculto), sin foco; vuelven a su escritorio con `off` |
+| Steam flotante con título «Steam», vacío o desconocido (los diálogos de Steam flotan; así salió el de shaders de REANIMAL, que no se reconocía) | TV, como «Iniciando…» |
+| Steam: principal («Steam»), «Lista de amigos», chats (no flotantes) | `special:gen-steam` (oculto), sin foco; vuelven a su escritorio con `off` |
+| Ventana sin clase al mapear (XWayland la pone después) | se reconoce por el proceso (`/proc/<pid>/comm` = `steam`/`steamwebhelper`) y se vuelve a mirar a los 0,5 s y 1,5 s |
 | Steam sin título conocido en los 2 min después de que la consola lanzó algo (`GEN_CONSOLA_LANZANDO`, lo pone `backend/accion.py`) | TV, como «Iniciando…» |
 | Lanzada por la consola (`GEN_CONSOLA=1`: mpv, apps web, apps de escritorio) | queda donde la abrió `accion.py` (la TV) |
 | Cualquier otra que abra en la TV | al escritorio activo del otro monitor, sin foco |
 
-Steam abre ventanas sin título y se lo pone después: con el evento `window.title` se vuelve a
+Si Steam logra activar una ventana oculta (Hyprland abriría `special:gen-steam` en el ViewSonic), se
+reclasifica (un diálogo va a la TV) y el escritorio especial se cierra.
+
+**Registro**: cada ventana que abre, cambia de título o de clase durante el modo queda en
+`~/.cache/gen-consola/ventanas.log` (clase, clase inicial, título, flotante, proceso, destino); se
+recorta solo a 512 KB. Sirve para agregar títulos nuevos de Steam o de lanzadores.
+
+Steam abre ventanas sin título y se lo pone después: con los eventos `window.title` y `window.class` se vuelve a
 clasificar (solo cambios que tienen sentido: oculta → TV, «Iniciando…» → oculta si pasa a «Steam»,
 juego → lanzador). Una regla dinámica `gen-consola-steam` (`suppress_event = activate`) evita que
 Steam se robe el foco mientras dura el modo. Los títulos salen de

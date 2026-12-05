@@ -113,9 +113,43 @@ local function clasificar(w)
     }, GEN_CONSOLA_ENTORNO(w.pid), lanzando())
 end
 
+-- Registro liviano de cada ventana durante el modo (~/.cache/gen-consola/ventanas.log), para
+-- averiguar clase y título de las ventanas de Steam y de los lanzadores. Se recorta solo.
+GEN_CONSOLA_LOG = GEN_CONSOLA_LOG or ((os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache"))
+    .. "/gen-consola/ventanas.log")
+
+function GEN_CONSOLA_REGISTRAR(evento, w, destino)
+    if not GEN_CONSOLA_LOG or not w then return end
+    local f = io.open(GEN_CONSOLA_LOG, "a")
+    if not f then return end
+    if f:seek("end") > 512 * 1024 then
+        f:close()
+        f = io.open(GEN_CONSOLA_LOG, "w")
+        if not f then return end
+    end
+    local ws = w.workspace and (w.workspace.name or w.workspace.id) or "?"
+    f:write(string.format("%s\t%s\t%s\tclass=%q\tinitial_class=%q\ttitle=%q\tinitial_title=%q\tfloating=%s\txwayland=%s\tws=%s\tmon=%s\tpid=%s\tcomm=%s\tlanzando=%s\t-> %s\n",
+        os.date("%Y-%m-%d %H:%M:%S"), evento, w.address or "?", w.class or "", w.initial_class or "",
+        w.title or "", w.initial_title or "", tostring(w.floating), tostring(w.xwayland), tostring(ws),
+        tostring(monitor_de(w)), tostring(w.pid), GEN_CONSOLA_COMANDO(w.pid) or "", tostring(lanzando()),
+        tostring(destino)))
+    f:close()
+end
+
 function GEN_CONSOLA_AL_ABRIR(w)
     if not GEN_CONSOLA_TV or not w or not w.address then return end
-    GEN_CONSOLA_UBICAR(w, clasificar(w))
+    local destino = clasificar(w)
+    GEN_CONSOLA_REGISTRAR("abre", w, destino)
+    GEN_CONSOLA_UBICAR(w, destino)
+    -- XWayland a veces pone la clase o el título después de mapear la ventana sin avisar con un
+    -- evento: volver a mirarla un rato después.
+    local addr = w.address
+    for _, ms in ipairs({ 500, 1500 }) do
+        hl.timer(function()
+            local v = hl.get_window("address:" .. addr)
+            if v then GEN_CONSOLA_AL_TITULO(v, "revisa") end
+        end, { timeout = ms, type = "oneshot" })
+    end
 end
 
 -- Cambios de título que sí mueven una ventana ya ubicada (los demás se ignoran: así una ventana
@@ -124,16 +158,43 @@ local CAMBIOS = {
     steam = { lanzador = true, bigpicture = true },
     lanzador = { steam = true, bigpicture = true },
     juego = { lanzador = true },
-    otra = { lanzador = true, bigpicture = true, steam = true },
+    -- «otra»: abrió sin clase conocida (XWayland la pone después) → cualquier destino real
+    otra = { lanzador = true, bigpicture = true, steam = true, juego = true, android = true },
 }
 
-function GEN_CONSOLA_AL_TITULO(w)
+function GEN_CONSOLA_AL_TITULO(w, evento)
     if not GEN_CONSOLA_TV or not w or not w.address then return end
     local antes = GEN_CONSOLA_VISTAS[w.address]
     if not antes then return end
     local ahora = clasificar(w) or "otra"
+    if evento ~= "revisa" or ahora ~= antes then GEN_CONSOLA_REGISTRAR(evento or "titulo", w, ahora) end
     if ahora ~= antes and CAMBIOS[antes] and CAMBIOS[antes][ahora] then
         GEN_CONSOLA_UBICAR(w, ahora)
+    end
+end
+
+-- Si Steam logra activar una ventana oculta (Hyprland abre special:gen-steam en el monitor de
+-- Tomi para mostrarla), se vuelve a clasificar: un diálogo de lanzamiento va a la TV; la
+-- principal o el chat vuelven a esconderse y el escritorio especial se cierra.
+function GEN_CONSOLA_AL_ACTIVAR(w)
+    if not GEN_CONSOLA_TV or not w or not w.address then return end
+    if not (w.workspace and w.workspace.name == GEN_CONSOLA_ESPECIAL) then return end
+    local ahora = clasificar(w) or "otra"
+    GEN_CONSOLA_REGISTRAR("activa-oculta", w, ahora)
+    if ahora == "lanzador" or ahora == "bigpicture" then
+        GEN_CONSOLA_UBICAR(w, ahora)
+    end
+    GEN_CONSOLA_CERRAR_ESPECIAL()
+end
+
+function GEN_CONSOLA_CERRAR_ESPECIAL()
+    if not GEN_CONSOLA_TV then return end
+    for _, m in ipairs(hl.get_monitors()) do
+        local esp = hl.get_active_special_workspace(m.name)
+        if esp and esp.name == GEN_CONSOLA_ESPECIAL then
+            hl.dispatch(hl.dsp.focus({ monitor = m.name }))
+            hl.dispatch(hl.dsp.workspace.toggle_special((GEN_CONSOLA_ESPECIAL:gsub("^special:", ""))))
+        end
     end
 end
 
@@ -176,7 +237,10 @@ if GEN_CONSOLA_SUBS then
 end
 GEN_CONSOLA_SUBS = {
     hl.on("window.open", function(w) GEN_CONSOLA_AL_ABRIR(w) end),
-    hl.on("window.title", function(w) GEN_CONSOLA_AL_TITULO(w) end),
+    hl.on("window.title", function(w) GEN_CONSOLA_AL_TITULO(w, "titulo") end),
+    hl.on("window.class", function(w) GEN_CONSOLA_AL_TITULO(w, "clase") end),
+    hl.on("window.active", function(w) GEN_CONSOLA_AL_ACTIVAR(w) end),
+    hl.on("workspace.special_active", function() GEN_CONSOLA_CERRAR_ESPECIAL() end),
     hl.on("window.close", function(w) GEN_CONSOLA_AL_CERRAR(w) end),
     hl.on("workspace.active", function() GEN_CONSOLA_FIJAR() end),
 }

@@ -13,7 +13,7 @@ Cómo mirar mientras se prueba (sin tocar nada): `hyprctl clients -j | jq -c '.[
 |---|---|
 | `python3 -m unittest discover -s backend/tests` | OK 5/12/2026 (52 pruebas) |
 | `python3 -m unittest ayudante/test_puntero.py ayudante/test_mando.py` | OK 5/12/2026 (44 pruebas) |
-| `python3 modo/prueba_ventanas.py` (clasificador en el Lua de Hyprland) | OK 5/12/2026 (4 pruebas, 29 casos) |
+| `python3 modo/prueba_ventanas.py` (clasificador en el Lua de Hyprland) | OK 5/12/2026 (5 pruebas, 36 casos, con registro) |
 | `python3 modo/prueba_combo.py` | OK 5/12/2026 |
 | XTest no mueve el cursor de Hyprland (`xdotool mousemove` + `hyprctl cursorpos`) | OK 5/12/2026: X pasó de y=654 a 660, `cursorpos` siguió en 1258, 614 |
 
@@ -22,7 +22,7 @@ Cómo mirar mientras se prueba (sin tocar nada): `hyprctl clients -j | jq -c '.[
 | # | Flujo | Qué tiene que pasar | Resultado |
 |---|---|---|---|
 | 1 | Teclado en el escritorio | Con el modo activo se puede escribir en el ViewSonic (ninguna capa de la consola toma el teclado en exclusiva) | Pendiente |
-| 2 | Abrir juego de Steam | «Iniciando…» (y shaders / «de todos modos» si aparecen) en la TV, centrado y con foco; la ventana principal de Steam no aparece ni roba el foco; el juego en la TV a pantalla completa | Pendiente |
+| 2 | Abrir juego de Steam (5/12 18:43, REANIMAL, versión anterior: el diálogo de shaders salió en el ViewSonic; corregido, falta volver a probar y mirar `ventanas.log`) | «Iniciando…» (y shaders / «de todos modos» si aparecen) en la TV, centrado y con foco; la ventana principal de Steam no aparece ni roba el foco; el juego en la TV a pantalla completa | Pendiente |
 | 3 | Mando en «Iniciando…» | Píldora «Mando como teclado»; B = Escape, A = Enter; Y cambia a cursor (stick der. mueve, A clic); el cursor del ViewSonic no se mueve | Pendiente |
 | 4 | Cerrar el juego con el menú Home | Se cierra y la consola vuelve a Inicio | Pendiente |
 | 5 | Cerrar el juego desde el juego / desde afuera | La consola vuelve a Inicio en ~5 s | Pendiente |

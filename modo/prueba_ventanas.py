@@ -42,6 +42,15 @@ CASOS = [
     (("steam", "", {}, True, False), "lanzador"),
     (("steam", "", {}, False, False), "steam"),
     (("steam", "Juan", {}, False, False), "steam"),
+    # Diálogos flotantes de Steam (shaders de Vulkan, «Iniciando…») con título genérico o sin título
+    (("steam", "Steam", {}, False, True), "lanzador"),
+    (("steam", "", {}, False, True), "lanzador"),
+    (("steam", "Algo nuevo de Steam", {}, False, True), "lanzador"),
+    (("steam", "Lista de amigos", {}, False, True), "steam"),
+    # Sin clase todavía (XWayland la pone después): se reconoce por el proceso
+    (("", "", {"steam": True}, True, False), "lanzador"),
+    (("", "Steam", {"steam": True}, False, False), "steam"),
+    (("", "", {}, False, False), None),
     # Juegos y sus lanzadores
     (("steam_app_271590", "Grand Theft Auto V", {"juego": True}, False, False), "juego"),
     (("steam_app_271590", "Rockstar Games Launcher", {"juego": True}, False, False), "lanzador"),
@@ -72,7 +81,12 @@ def correr_lua(fuente, cuerpo):
     with tempfile.TemporaryDirectory() as d:
         salida = os.path.join(d, "salida.txt")
         prog = f"""
-local env = setmetatable({{}}, {{ __index = _G }})
+-- Aislado: ni los globales GEN_CONSOLA_* ni hl de la sesión viva son visibles desde la prueba
+-- (si lo fueran, cargar tv-ventanas.lua acá quitaría los ganchos del modo activo).
+local env = setmetatable({{}}, {{ __index = function(_, k)
+    if type(k) == "string" and (k:find("^GEN_CONSOLA") or k == "hl") then return nil end
+    return _G[k]
+end }})
 local o = io.open({lua_str(salida)}, "w")
 local f, err = load({lua_str(fuente)}, "prueba", "t", env)
 if not f then o:write("ERROR\\t" .. tostring(err)) o:close() return end
@@ -99,8 +113,8 @@ class PruebaClasificar(unittest.TestCase):
     def test_casos(self):
         lineas = []
         for i, ((clase, titulo, env, lanz, flot), _) in enumerate(CASOS):
-            env_lua = "{ consola = %s, juego = %s }" % (
-                "true" if env.get("consola") else "false", "true" if env.get("juego") else "false")
+            env_lua = "{ consola = %s, juego = %s, steam = %s }" % tuple(
+                "true" if env.get(k) else "false" for k in ("consola", "juego", "steam"))
             lineas.append(
                 f"SALIDA:write({i}, '\\t', tostring(GEN_CONSOLA_CLASIFICAR("
                 f"{{ class = {lua_str(clase)}, title = {lua_str(titulo)}, initial_class = '', "
@@ -131,6 +145,26 @@ class PruebaClasificar(unittest.TestCase):
             p.kill()
             p.wait()
         self.assertEqual(texto, "true true")
+
+    def test_registro_de_ventanas(self):
+        # tv-ventanas.lua con un «hl» de mentira: no registra ganchos ni despacha nada de verdad
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "ventanas.log")
+            stub = (f"GEN_CONSOLA_LOG = {lua_str(log)}\n"
+                    "local nada = function() return { set_enabled = function() end, remove = function() end } end\n"
+                    "hl = { window_rule = nada, on = nada, get_monitors = function() return {} end, "
+                    "dispatch = function() end, timer = nada, get_window = function() return nil end, "
+                    "dsp = setmetatable({}, { __index = function() return setmetatable({}, "
+                    "{ __index = function() return function() end end }) end }) }\n")
+            texto = correr_lua(stub + CLASIFICAR.read_text() + VENTANAS.read_text(),
+                               "GEN_CONSOLA_REGISTRAR('abre', { address = '0x1', class = 'steam', "
+                               "title = 'Procesando sombreadores Vulkan', floating = true, pid = 0, "
+                               "workspace = { id = 1, name = '1' } }, 'lanzador') SALIDA:write('ok')")
+            self.assertEqual(texto, "ok")
+            linea = Path(log).read_text()
+        self.assertIn('class="steam"', linea)
+        self.assertIn('title="Procesando sombreadores Vulkan"', linea)
+        self.assertIn("-> lanzador", linea)
 
     def test_tv_ventanas_compila(self):
         texto = correr_lua("", "local f, err = load(" + lua_str(
