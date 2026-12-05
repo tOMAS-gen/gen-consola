@@ -1,0 +1,49 @@
+# Contratos entre partes (no cambiar sin avisar)
+
+El proyecto se arma en paralelo. Cada parte vive en su carpeta y se habla con las otras solo por estos contratos.
+
+| Parte | Carpeta | Dueño |
+|---|---|---|
+| Interfaz QML | `shell/` | worker UI |
+| Ayudante del mando | `ayudante/` | worker mando |
+| Datos y lanzadores | `backend/` | worker datos |
+| Activar/desactivar el modo | `modo/` | worker modo |
+
+## 1. Mando → interfaz
+`python3 ayudante/mando.py [--dispositivo <ruta>]` corre en primer plano y escribe **una línea JSON por evento** en stdout (flush inmediato):
+
+```
+{"ev":"press","btn":"a"}
+{"ev":"release","btn":"a"}
+{"ev":"repeat","btn":"down"}
+{"ev":"connected","nombre":"8BitDo Ultimate 2C","bateria":80}
+{"ev":"disconnected"}
+```
+Botones: `up down left right a b x y lb rb lt rt l3 r3 start select home back_l back_r`.
+- El stick izquierdo y la cruceta generan `up/down/left/right` (con zona muerta); mantener genera `repeat` (primer repeat a ~400 ms, luego cada ~120 ms).
+- `bateria` puede ser `null`.
+- Si el mando se desconecta, el ayudante espera y se reconecta solo (busca en /dev/input/by-id `*-event-joystick`).
+- `--teclado`: modo de prueba que lee teclas de stdin, opcional.
+
+## 2. Datos (interfaz → backend)
+`python3 backend/datos.py <comando>` imprime **JSON en stdout** y sale con código 0 (o `{"error":"..."}` y código 1).
+- `juegos` → `[{"id":"730","nombre":"Counter-Strike 2","origen":"steam","portada":"/ruta/o/null","heroe":"/ruta/o/null","ultima_vez":1733420000,"horas":42.0}]` ordenado por última vez.
+- `apps` → `[{"id":"com.algo","nombre":"...","origen":"android|desktop|web","icono":"/ruta/o/null"}]`. Si Waydroid no está: las de Android se omiten y se agrega `{"aviso":"waydroid-no-instalado"}` como primer elemento.
+- `archivos <carpeta>` → `{"carpeta":"...","padre":"...","items":[{"nombre":"...","ruta":"...","tipo":"carpeta|video|audio|imagen|otro","tamano":123,"modificado":1733420000}]}`.
+- `recientes` → mezcla de juegos/apps/archivos usados, mismo formato con campo `tipo`.
+- `sistema` → `{"pantalla":{"salida":"HDMI-A-1","modo":"2560x1440@60","modos":["..."]},"audio":{"volumen":0.4,"silencio":false,"salida":"..."},"mando":{"conectado":true,"bateria":80}}`.
+- `fijados` → lee `config/fijados.json`.
+
+## 3. Acciones (interfaz → backend)
+`python3 backend/accion.py <comando> [args]` → JSON `{"ok":true}` o `{"ok":false,"error":"..."}`.
+- `abrir juego <id>` / `abrir app <origen> <id>` / `abrir archivo <ruta>` (videos con mpv a pantalla completa en la TV).
+- `cerrar` (cierra lo que esté abierto en primer plano en la TV).
+- `volumen <0..1>` / `volumen +0.05` / `volumen -0.05` / `silencio`.
+- `pantalla <modo>` (aplica con hyprctl a la salida de la TV; **no ejecutar en pruebas**, usar `--simular`).
+- Todas aceptan `--simular`: imprimen lo que harían sin hacerlo.
+
+## 4. Modo
+`modo/modo.sh on|off|estado` — on: abre la interfaz en la TV, manda el audio a la salida HDMI, arranca el ayudante, aísla el cursor de la TV. off: lo revierte todo. `estado` imprime JSON. `--simular` imprime lo que haría.
+
+## Configuración
+`config/` (JSON): `fijados.json`, `apps.json` (lista curada: qué aparece), `preferencias.json` (salida de TV `HDMI-A-1`, carpetas de video).
