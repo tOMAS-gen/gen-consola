@@ -42,6 +42,11 @@ Botones: `up down left right a b x y lb rb lt rt l3 r3 start select home back_l 
 - `pantalla <modo>` (aplica con hyprctl a la salida de la TV; **no ejecutar en pruebas**, usar `--simular`).
 - Todas aceptan `--simular`: imprimen lo que harían sin hacerlo.
 
+## 3b. Sistema (interfaz → backend)
+`python3 backend/sistema.py [--simular] <comando> [args]` (la interfaz lo llama con `puente.sh sistema …`; en pruebas siempre con `--simular`).
+- Lecturas (JSON o `{"error":…}`): `red` → `{"wifi_disponible","wifi_habilitado","cable":{"conectado","nombre"},"activa":{"tipo":"cable|wifi","nombre"},"redes":[{"ssid","senal","segura","activa","conocida"}]}`; `idioma` → `{"consola":"es","android":"es-AR|null","idiomas":[{"id","nombre","android"}]}`; `salidas-audio` → `[{"id","nombre","predeterminada"}]`; `android` → `{"instalado","sesion":"RUNNING|STOPPED","contenedor","apps":[{"id","nombre"}]}`; `acerca` → `{"version","equipo","nucleo","cpu":{"modelo","uso","temperatura"},"gpu":{"uso","temperatura"},"ram":{"usada_gb","total_gb","porcentaje"}}`.
+- Acciones (`{"ok":true}` / `{"ok":false,"error"}`): `red-conectar <ssid> [clave]`, `red-olvidar <ssid>`, `red-buscar`, `wifi on|off`, `idioma-consola es|en` (escribe `config/idioma.json`), `idioma-android <locale>` (`waydroid prop set persist.sys.locale`, se aplica al reiniciar Android), `salida-audio <id>` (`wpctl set-default`), `android-iniciar|android-detener|android-interfaz`, `energia suspender|reiniciar|apagar`.
+
 ## 4. Modo
 `modo/modo.sh on|off|estado` — on: abre la interfaz en la TV, manda el audio a la salida HDMI, arranca el ayudante, aísla el cursor de la TV. off: lo revierte todo. `estado` imprime JSON. `--simular` imprime lo que haría.
 

@@ -1,0 +1,8 @@
+Name: Files
+packageName: com.android.documentsui
+categories:
+	android.intent.category.LAUNCHER
+Name: Calculator
+packageName: com.android.calculator2
+categories:
+	android.intent.category.LAUNCHER

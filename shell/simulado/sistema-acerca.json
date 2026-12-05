@@ -1,0 +1,1 @@
+{"version": "e7fc997", "equipo": "consola", "nucleo": "7.3.6-300.fc45.x86_64", "cpu": {"modelo": "AMD Ryzen 5 3600 6-Core Processor", "uso": 17, "temperatura": 60}, "gpu": {"uso": 2, "temperatura": 39}, "ram": {"usada_gb": 12.8, "total_gb": 31.2, "porcentaje": 41}}
