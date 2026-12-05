@@ -66,7 +66,41 @@ Salida de ejemplo:
 | Stick izquierdo | `ABS_X/ABS_Y` | `up down left right` |
 | Traseros izq./der. | `BTN_GRIPL/R(2)` 0x224–0x227, `BTN_TRIGGER_HAPPY1/2` o `5/6` | `back_l` / `back_r` |
 
-VERIFICACION_MANDO_REAL
+### Qué se verificó con el mando real (5/12/2026)
+
+Al prenderse, el receptor pasa de `2dc8:301c "8BitDo IDLE"` (solo hidraw) a
+`2dc8:310a` con el driver **xpad** (modo X-input):
+
+```
+N: Name="8BitDo Ultimate 2C Wireless Controller"
+H: Handlers=event21 js1
+B: KEY=7cdb000000000000 0 0 0 0
+B: ABS=3003f
+```
+
+- `KEY=7cdb…` decodificado = 0x130, 0x131, 0x133, 0x134, 0x136, 0x137,
+  0x13a, 0x13b, 0x13c, 0x13d, 0x13e: exactamente A B X Y LB RB Select Start
+  Home L3 R3 de la tabla. **No declara** `BTN_TL2/TR2` (los gatillos son solo
+  analógicos `ABS_Z/ABS_RZ`, 0..255 según absinfo) **ni ningún código para
+  los botones traseros**.
+- `ABS=3003f` = X, Y, Z, RX, RY, RZ, HAT0X, HAT0Y.
+- **Visto en eventos reales**: cruceta (`ABS_HAT0X/Y` con valores -1/0/1,
+  arriba = -1) y ambos sticks. `mando.py` abrió el dispositivo y emitió
+  `{"ev":"connected","nombre":"8BitDo Ultimate 2C Wireless Controller","bateria":null}`.
+- **No visto en eventos reales** (nadie los apretó durante las grabaciones):
+  los botones. El código de cada uno sale del bitmap de capacidades y del
+  mapeo estándar de xpad, así que es muy probable que esté bien, pero A/B/X/Y
+  concretos quedan **sin verificar** (en particular el orden X=`BTN_NORTH`,
+  Y=`BTN_WEST`). Para comprobarlo: `python3 ayudante/mando.py --crudo`.
+- **Botones traseros**: con xpad el kernel no publica ningún código para
+  ellos, así que en este modo `back_l`/`back_r` no se van a emitir salvo que se
+  les asigne otro botón desde la app de 8BitDo (o el firmware los mande por
+  otra interfaz). Los códigos de la tabla quedan como soporte para otros
+  drivers. El receptor también crea una interfaz de teclado/ratón
+  (`-if01-event-kbd`/`-mouse`) pero no tiene ACL para el usuario, así que no
+  se lee.
+- **Batería**: xpad no crea `power_supply` para este receptor
+  (`/sys/class/power_supply` está vacío), así que `bateria` es `null`.
 
 ## Modo `--teclado`
 

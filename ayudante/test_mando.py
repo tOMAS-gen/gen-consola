@@ -178,6 +178,52 @@ class TestRepeat(unittest.TestCase):
         self.assertIsNone(p.proximo_vencimiento())
 
 
+class TestGrabacionReal(unittest.TestCase):
+    """Secuencias copiadas de la grabación del mando real (5/12/2026, xpad)."""
+
+    # Rangos leídos con EVIOCGABS del mando real.
+    RANGOS = {mando.ABS_X: (-32768, 32767), mando.ABS_Y: (-32768, 32767),
+              mando.ABS_Z: (0, 255), mando.ABS_RZ: (0, 255),
+              mando.ABS_HAT0X: (-1, 1), mando.ABS_HAT0Y: (-1, 1)}
+
+    def test_cruceta_derecha_derecha_izquierda_abajo(self):
+        p = Procesador(self.RANGOS)
+        seq = [(159.395, 0x10, 1), (159.493, 0x10, 0), (159.917, 0x10, 1),
+               (160.054, 0x10, 0), (160.324, 0x10, -1), (160.487, 0x10, 0),
+               (160.680, 0x11, 1), (160.824, 0x11, 0)]
+        salida = []
+        for t, c, v in seq:
+            salida += p.tick(t)
+            salida += p.procesar(EV_ABS, c, v, t)
+        self.assertEqual([(e["ev"], e["btn"]) for e in salida], [
+            ("press", "right"), ("release", "right"), ("press", "right"),
+            ("release", "right"), ("press", "left"), ("release", "left"),
+            ("press", "down"), ("release", "down")])
+
+    def test_diagonales_rapidas(self):
+        # Tramo real con X e Y solapados: cada dirección se aprieta y suelta pareja.
+        p = Procesador(self.RANGOS)
+        seq = [(0x10, -1), (0x11, 1), (0x10, 0), (0x11, 0), (0x10, 1), (0x11, -1),
+               (0x10, 0), (0x10, -1), (0x11, 0), (0x10, 0)]
+        salida = []
+        for c, v in seq:
+            salida += p.procesar(EV_ABS, c, v, 0.0)
+        for d in mando.DIRECCIONES:
+            pr = sum(1 for e in salida if e == {"ev": "press", "btn": d})
+            rl = sum(1 for e in salida if e == {"ev": "release", "btn": d})
+            self.assertEqual(pr, rl, d)
+        self.assertEqual(p.soltar_todo(), [])
+
+    def test_gatillo_0_255(self):
+        p = Procesador(self.RANGOS)
+        self.assertEqual(p.procesar(EV_ABS, mando.ABS_RZ, 100, 0), [])
+        self.assertEqual(p.procesar(EV_ABS, mando.ABS_RZ, 200, 0),
+                         [{"ev": "press", "btn": "rt"}])
+        self.assertEqual(p.procesar(EV_ABS, mando.ABS_RZ, 90, 0), [])
+        self.assertEqual(p.procesar(EV_ABS, mando.ABS_RZ, 50, 0),
+                         [{"ev": "release", "btn": "rt"}])
+
+
 class TestEntorno(unittest.TestCase):
     def test_buscar_dispositivo_prefiere_8bitdo(self):
         with tempfile.TemporaryDirectory() as d:
