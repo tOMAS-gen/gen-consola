@@ -26,8 +26,6 @@ PanelWindow {
     readonly property var actual: mapaSecciones[Estado.seccion]
 
     function manejar(acc) {
-        if (fecha.abierto) { fecha.manejar(acc); return; }
-        if (acc === "select") { fecha.abierto = true; return; }
         if (acc === "lb") { Estado.seccionRelativa(-1, true); return; }
         if (acc === "rb") { Estado.seccionRelativa(1, true); return; }
         if (Estado.enLateral) {
@@ -44,13 +42,7 @@ PanelWindow {
         else if (acc === "b") { if (Estado.seccion !== "inicio") Estado.irA("inicio"); else Estado.enLateral = true; }
         else if (acc === "start") Estado.menuHome = true;
     }
-    Connections {
-        target: Estado
-        function onEntradaInterfaz(acc) { w.manejar(acc); }
-        function onMenuHomeChanged() { if (Estado.menuHome) fecha.abierto = false; }
-        function onOcultaChanged() { if (Estado.oculta) fecha.abierto = false; }
-        function onSeccionChanged() { fecha.abierto = false; }
-    }
+    Connections { target: Estado; function onEntradaInterfaz(acc) { w.manejar(acc); } }
 
     // ---- Fondo: la imagen de ~/.config/background desenfocada y oscurecida (como el boceto) ----
     Item {
@@ -87,7 +79,7 @@ PanelWindow {
             const teclas = {
                 [Qt.Key_Up]: "arriba", [Qt.Key_Down]: "abajo", [Qt.Key_Left]: "izq", [Qt.Key_Right]: "der",
                 [Qt.Key_Return]: "a", [Qt.Key_Enter]: "a", [Qt.Key_Space]: "a", [Qt.Key_Escape]: "b", [Qt.Key_Backspace]: "b",
-                [Qt.Key_F2]: "select", [Qt.Key_F1]: "home", [Qt.Key_Home]: "home", [Qt.Key_X]: "x", [Qt.Key_Y]: "y",
+                [Qt.Key_F1]: "home", [Qt.Key_Home]: "home", [Qt.Key_X]: "x", [Qt.Key_Y]: "y",
                 [Qt.Key_Q]: "lb", [Qt.Key_E]: "rb", [Qt.Key_PageUp]: "lb", [Qt.Key_PageDown]: "rb", [Qt.Key_Menu]: "start"
             };
             const acc = teclas[ev.key];
@@ -113,14 +105,9 @@ PanelWindow {
     BarraLateral { anchors { left: parent.left; top: parent.top; bottom: parent.bottom } }
 
     PistasBotones {
-        visible: !fecha.abierto
         anchors { right: parent.right; bottom: parent.bottom; rightMargin: 2.5 * Tema.u; bottomMargin: 1.6 * Tema.u }
-        pistas: (Estado.enLateral
-            ? [["A", "Entrar"], ["LB RB", "Sección"], ["⌂", "Menú"]]
-            : (w.actual ? w.actual.pistas : [])).concat([["Select", "Fecha"]])
+        pistas: Estado.enLateral ? [["A", "Entrar"], ["LB RB", "Sección"], ["⌂", "Menú"]] : (w.actual ? w.actual.pistas : [])
     }
-
-    PanelFecha { id: fecha; anchors.fill: parent }
 
     Aviso {}
 }

@@ -31,12 +31,9 @@ qs -p shell ipc call consola recargar          # volver a pedir los datos al bac
 | Y | Y | Opciones (pendiente) |
 | Home | F1 / Inicio | Abre o cierra el menú Home, **también con un juego abierto** |
 | Start | Menú | Abre el menú Home |
-| Select | F2 | Abre o cierra el panel de fecha y reproductor |
 
 El teclado solo funciona cuando la ventana tiene el foco (en modo normal lo toma en exclusiva; en
 `CONSOLA_PRUEBA=1` no, para no quitarle el teclado al escritorio).
-
-El panel de fecha también se abre con un clic en la hora de arriba. LB/RB cambia el mes y la cruceta selecciona los controles del reproductor MPRIS. El panel muestra los últimos avisos de la consola durante la sesión.
 
 ## Estructura
 

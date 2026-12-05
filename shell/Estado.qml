@@ -82,14 +82,8 @@ Singleton {
 
     // ---------- Avisos ----------
     property string aviso: ""
-    property var historialAvisos: []
     property int avisoSerie: 0
-    function avisar(texto) {
-        aviso = texto;
-        historialAvisos = [texto, ...historialAvisos.filter(anterior => anterior !== texto)].slice(0, 3);
-        avisoSerie++;
-        console.log("[aviso] " + texto);
-    }
+    function avisar(texto) { aviso = texto; avisoSerie++; console.log("[aviso] " + texto); }
 
     // ---------- Catálogos ----------
     property var juegos: []
