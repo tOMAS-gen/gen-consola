@@ -215,8 +215,10 @@ class TestAcciones(Base):
         self.assertEqual(codigo, 0)
         cmd = r["comandos"][0]
         if cmd[0] == "hyprctl":
-            self.assertIn("[monitor HDMI-A-1; fullscreen]", cmd[3])
-            self.assertIn("youtube.com", cmd[3])
+            self.assertEqual(cmd[1], "eval")
+            self.assertTrue(cmd[2].startswith("hl.exec_cmd([==[env GEN_CONSOLA=1 "))
+            self.assertIn('{ monitor = "HDMI-A-1", fullscreen = true }', cmd[2])
+            self.assertIn("youtube.com", cmd[2])
 
     def test_app_no_curada(self):
         codigo, r = self.correr("--simular", "abrir", "app", "desktop", "firefox")
@@ -239,7 +241,7 @@ class TestAcciones(Base):
 
     def test_cerrar_ventana_de_la_tv(self):
         codigo, r = self.correr("--simular", "cerrar")
-        self.assertEqual(r["comandos"], [["hyprctl", "dispatch", "closewindow", "address:0xbbb"]])
+        self.assertEqual(r["comandos"], [["hyprctl", "eval", "hl.dispatch(hl.dsp.window.close({ window = 'address:0xbbb' }))"]])
         self.assertEqual(r["ventana"]["clase"], "mpv")
 
     def test_volumen(self):

@@ -18,7 +18,7 @@ python3 -m unittest discover -s backend/tests -v
 - **Apps**: solo las de `config/apps.json`. `desktop`: nombre e icono del `.desktop` (incluye flatpak); si no está instalada no aparece.
   `web`: se abre con Chrome flatpak `--app=<url> --start-fullscreen` (o chromium / xdg-open). `android`: `waydroid app launch`.
   Una entrada puede traer `"comando": [...]` para lanzarla de otra forma.
-- **En la TV**: las apps y archivos se lanzan con `hyprctl dispatch exec "[monitor HDMI-A-1; fullscreen] ..."`.
+- **En la TV**: las apps y archivos se lanzan con `hyprctl eval 'hl.exec_cmd([==[env GEN_CONSOLA=1 ...]==], { monitor = "HDMI-A-1", fullscreen = true })'` (Hyprland 0.57+ con config Lua; `GEN_CONSOLA=1` las marca como de la consola para `modo/tv-ventanas.lua`).
   `cerrar` cierra la ventana con foco más reciente del workspace activo de la TV.
 - **Audio**: el sink de la TV se busca en `pw-dump` por el texto `audio_tv` de `preferencias.json` (por defecto `hdmi`);
   `volumen` usa `wpctl set-volume -l 1.0 <id> ...` (nunca cambia el sink por defecto).
