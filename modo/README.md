@@ -25,7 +25,7 @@ Todas las salidas por stdout son JSON (`{"ok":true}`, `{"ok":true,"aviso":"ya-ac
 1. **Guarda el estado previo** en `~/.cache/gen-consola/estado.json`: la salida de la TV tal como estaba (apagada, espejo, modo, posición, escala) y el `node.name` del sink de audio por defecto.
 2. **Audio**: busca con `pw-dump` el sink HDMI cuya descripción/apodo contenga `SAMSUNG` (o, si no, cualquier HDMI) y lo pone por defecto con `wpctl set-default <id>`. Si ya era el de defecto, no hace nada.
 3. **Aísla el cursor** de la TV (ver abajo).
-4. **Lanza la interfaz** (`qs -p <repo>/shell`) y **el ayudante** (`python3 <repo>/ayudante/mando.py`), cada uno con `setsid` en su propio grupo de procesos; guarda sus PID. Si `shell/` o `ayudante/mando.py` todavía no existen, avisa y sigue. Los registros quedan en `~/.cache/gen-consola/{interfaz,ayudante}.log`.
+4. **Lanza la interfaz** (`qs -p <repo>/shell`) con `setsid` en su propio grupo de procesos y guarda su PID. La interfaz lanza y lee su propio ayudante del mando (`shell/puente.sh mando`); `modo.sh` solo lanza otro si se pide con `GEN_AYUDANTE_CMD`. Si `shell/` o `ayudante/mando.py` todavía no existen, avisa y sigue. Los registros quedan en `~/.cache/gen-consola/{interfaz,ayudante}.log`.
 
 ### off
 Cierra la interfaz y el ayudante (`kill -TERM` al grupo de procesos entero), vuelve a poner por defecto el sink guardado (lo busca por **nombre**, porque los id de PipeWire cambian) y deja la TV exactamente como estaba:
@@ -41,7 +41,7 @@ Después borra `estado.json`. La existencia de ese archivo es lo que define "mod
 | `GEN_SALIDA_TV` | `config/preferencias.json` (`salida_tv`) o `HDMI-A-1` |
 | `GEN_AUDIO_TV` | `SAMSUNG` (texto a buscar en el sink HDMI) |
 | `GEN_INTERFAZ_CMD` | `qs -p <repo>/shell` |
-| `GEN_AYUDANTE_CMD` | `python3 <repo>/ayudante/mando.py` — vacío = no lanzarlo |
+| `GEN_AYUDANTE_CMD` | vacío = no lanzarlo (la interfaz ya tiene el suyo) |
 | `GEN_TV_X`, `GEN_TV_Y` | `10000`, `0` (posición "aislada") |
 | `GEN_CACHE` | `~/.cache/gen-consola` |
 

@@ -38,7 +38,7 @@ Item {
 
     // Detalle del juego enfocado
     Column {
-        x: Tema.margenContenido; y: 7.4 * Tema.u
+        x: Tema.margenContenido; y: 6.8 * Tema.u
         width: parent.width - Tema.margenContenido - Tema.margenDerecho
         visible: s.enfocado !== null
         Texto { width: parent.width; text: s.enfocado ? s.enfocado.nombre : ""; tam: 2.2; font.bold: true; color: Tema.textoActivo }

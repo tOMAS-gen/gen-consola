@@ -20,8 +20,8 @@
 #   GEN_SALIDA_TV       salida de la TV (por defecto: config/preferencias.json o HDMI-A-1)
 #   GEN_AUDIO_TV        texto a buscar en el nombre/descripción del sink HDMI (por defecto SAMSUNG)
 #   GEN_INTERFAZ_CMD    comando de la interfaz (por defecto: qs -p <repo>/shell)
-#   GEN_AYUDANTE_CMD    comando del ayudante (por defecto: python3 <repo>/ayudante/mando.py);
-#                       vacío = no lanzarlo (por ejemplo, si la interfaz lo lanza ella misma)
+#   GEN_AYUDANTE_CMD    comando de un ayudante aparte (por defecto: vacío = no lanzarlo, porque la
+#                       interfaz ya lanza el suyo con shell/puente.sh mando y lo lee ella misma)
 #   GEN_TV_X, GEN_TV_Y  posición "aislada" de la TV en el layout (por defecto 10000 x 0)
 #   GEN_CACHE           carpeta de estado (por defecto ~/.cache/gen-consola)
 set -u
@@ -56,7 +56,7 @@ AUDIO_TV="${GEN_AUDIO_TV:-SAMSUNG}"
 TV_X="${GEN_TV_X:-10000}"
 TV_Y="${GEN_TV_Y:-0}"
 INTERFAZ_CMD="${GEN_INTERFAZ_CMD-qs -p $REPO/shell}"
-AYUDANTE_CMD="${GEN_AYUDANTE_CMD-python3 $REPO/ayudante/mando.py}"
+AYUDANTE_CMD="${GEN_AYUDANTE_CMD-}"
 
 log() { echo "modo: $*" >&2; }
 

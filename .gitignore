@@ -1,1 +1,2 @@
-docs/fondo.jpg
+__pycache__/
+*.pyc

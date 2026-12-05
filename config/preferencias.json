@@ -1,7 +1,7 @@
 {
   "salida_tv": "HDMI-A-1",
   "audio_tv": "hdmi",
-  "carpetas_video": ["~/Videos", "~/Descargas"],
+  "carpetas_video": ["~/Vídeos", "~/Descargas"],
   "carpeta_inicio": "~",
   "steam": "~/.local/share/Steam"
 }

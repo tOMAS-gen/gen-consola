@@ -453,12 +453,29 @@ def bucle_teclado(entrada=None, salida=None):
     emitir({"ev": "disconnected"}, salida)
 
 
+def morir_con_el_padre():
+    """Pide al kernel SIGTERM si muere el proceso padre (PR_SET_PDEATHSIG).
+
+    Si Quickshell mata a puente.sh con SIGKILL, su trap no corre y el ayudante
+    quedaba huérfano leyendo el mando. Solo Linux; si falla, se ignora."""
+    try:
+        import ctypes
+        import signal
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.prctl(1, signal.SIGTERM, 0, 0, 0)  # 1 = PR_SET_PDEATHSIG
+        if os.getppid() == 1:  # el padre ya había muerto antes del prctl
+            sys.exit(0)
+    except (OSError, AttributeError):
+        pass
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="Ayudante del mando (JSON por línea en stdout)")
     p.add_argument("--dispositivo", help="ruta del event device (por defecto: autodetección)")
     p.add_argument("--teclado", action="store_true", help="modo de prueba leyendo teclas de stdin")
     p.add_argument("--crudo", action="store_true", help="muestra los eventos crudos en stderr")
     args = p.parse_args(argv)
+    morir_con_el_padre()
     try:
         if args.teclado:
             bucle_teclado()
