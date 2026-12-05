@@ -40,7 +40,7 @@ Después borra `estado.json`. La existencia de ese archivo es lo que define "mod
 - `on` pone la TV en el **escritorio 10** (el de juegos de `hyprland.lua`, regla `juegos-escritorio`: los juegos abren ahí a pantalla completa) y `tv-ventanas.lua` la devuelve al 10 si algo la cambia (Super + número, Super + 0). `off` vuelve al escritorio que tenía la TV.
 - Mientras dura el modo, `cursor.no_warps = true`: cuando un juego abre en la TV y toma el foco (lo necesita para leer el mando), el cursor del escritorio no salta a la TV. `off` restaura el valor previo.
 - Con algo abierto en la TV la interfaz oculta su capa principal (`visible: false`): sobre el juego no queda ninguna capa de gen-consola salvo el menú Home o el indicador de volumen mientras se usan (verificado con `hyprctl layers` y un juego real).
-- Pendiente: al lanzar, Steam abre sus ventanas («Iniciando…», la ventana principal, el diálogo de shaders de Vulkan) en el escritorio de Tomi y les da el foco. Si un juego queda esperando el diálogo de shaders, desactivar en Steam → Configuración → Descargas el «precacheo de shaders» o permitir el procesamiento en segundo plano.
+- Ventanas de Steam, lanzadores y Android: ver «Qué ventana va a dónde» más abajo.
 
 ### Audio propio de la consola
 `on` **no cambia la salida por defecto**. Crea con `pw-loopback` un sink `gen_consola` («Consola (TV)») que reenvía a la salida HDMI de la Samsung, y lanza `python3 modo/audio.py rutear`, que cada segundo manda a ese sink (`pw-metadata <id> target.object gen_consola`) los streams de procesos con `GEN_CONSOLA=1` (todo lo que lanza `backend/accion.py`: mpv, apps) y de juegos de Steam (`SteamAppId`/`SteamGameId` en el entorno). El volumen de la consola (LT/RT, menú Home, Sistema → Sonido) es el de `gen_consola` (`backend/datos.py sink_tv` lo prefiere); el del escritorio no se toca. `off` cierra ambos.
@@ -149,7 +149,67 @@ Mientras el modo está activo:
 - `~/.cache/gen-consola/activo` existe (adentro, la salida de la TV). La barra de `~/.config/quickshell`
   lo observa (`Estado.salidaTv`, `Estado.pantallas`, `Estado.pantallaFoco`): sin barra ni Capa en la TV,
   y notificaciones, emergentes, OSD, búsqueda, atajos, Proyectar y menús siempre en otra pantalla.
-- `modo/tv-ventanas.lua` se carga con `hyprctl eval` (sin tocar `hyprland.lua`): toda ventana que abre
-  en la TV sin la marca `GEN_CONSOLA=1` en su entorno (la pone `backend/accion.py` al lanzar) ni clase de
-  juego (`cs2`, `gamescope`, `steam_app_*`) se manda, sin robar el foco, al escritorio activo del otro
-  monitor. `off` lo duerme (`GEN_CONSOLA_TV = nil`); desaparece del todo con el próximo `hyprctl reload`.
+- `modo/tv-clasificar.lua` + `modo/tv-ventanas.lua` se cargan con `hyprctl eval` (sin tocar
+  `hyprland.lua`). Cada ventana que abre durante el modo va a su lugar (abajo). `off` llama a
+  `GEN_CONSOLA_APAGAR()`: devuelve las ventanas de Steam ocultas y duerme los ganchos; desaparecen
+  del todo con el próximo `hyprctl reload`. Volver a cargar los archivos no duplica ganchos (se
+  guardan en `GEN_CONSOLA_SUBS` y se reemplazan).
+
+### Qué ventana va a dónde
+
+`GEN_CONSOLA_CLASIFICAR` (en `tv-clasificar.lua`, funciones puras) mira la clase, el título y el entorno
+del proceso (`/proc/<pid>/environ`: `GEN_CONSOLA=1` = la lanzó la consola; `SteamGameId`/`SteamAppId` =
+es parte de un juego de Steam, aunque sea el lanzador de Rockstar bajo Proton):
+
+| Ventana | Destino |
+|---|---|
+| Juego (`steam_app_*`, `cs2`, `gamescope`, o con `SteamGameId`) | TV, escritorio 10, pantalla completa, foco |
+| Waydroid (`waydroid.*` y la interfaz completa `Waydroid`) | TV, escritorio 10, pantalla completa, foco |
+| Steam «Big Picture» (título) | TV, escritorio 10, pantalla completa, foco |
+| Steam «Iniciando…», shaders de Vulkan, «… de todos modos», «Steam - Error», opciones de lanzamiento, Cloud | TV, flotante, centrada, foco, etiqueta `gen-mando` |
+| Lanzador o anticheat del juego (título: Launcher, Rockstar, EA, Ubisoft, Battle.net, EasyAntiCheat, BattlEye, Setup…; o ventana flotante del juego) | igual que la anterior |
+| Steam: principal («Steam»), «Lista de amigos», chats, y cualquier otra de Steam | `special:gen-steam` (oculto), sin foco; vuelven a su escritorio con `off` |
+| Steam sin título conocido en los 2 min después de que la consola lanzó algo (`GEN_CONSOLA_LANZANDO`, lo pone `backend/accion.py`) | TV, como «Iniciando…» |
+| Lanzada por la consola (`GEN_CONSOLA=1`: mpv, apps web, apps de escritorio) | queda donde la abrió `accion.py` (la TV) |
+| Cualquier otra que abra en la TV | al escritorio activo del otro monitor, sin foco |
+
+Steam abre ventanas sin título y se lo pone después: con el evento `window.title` se vuelve a
+clasificar (solo cambios que tienen sentido: oculta → TV, «Iniciando…» → oculta si pasa a «Steam»,
+juego → lanzador). Una regla dinámica `gen-consola-steam` (`suppress_event = activate`) evita que
+Steam se robe el foco mientras dura el modo. Los títulos salen de
+`~/.local/share/Steam/steamui/localization/steamui_latam-json.js` (Steam en español latino).
+
+Pruebas: `python3 modo/prueba_ventanas.py` (usa el Lua de Hyprland con `hyprctl eval` en un entorno
+aislado; no despacha nada).
+
+### El mando en ventanas que no son de la consola (`ayudante/puntero.py`)
+
+Lo lanza la interfaz (`shell/puente.sh puntero`). Se activa solo cuando la ventana con foco en la TV tiene
+la etiqueta `gen-mando` y la consola está detrás; **Home + Y** lo prende o apaga a mano en cualquier
+ventana de la TV. **Y** cambia entre las dos formas (la interfaz lo muestra abajo al centro,
+`shell/componentes/PunteroMando.qml`):
+
+| | Teclas (por defecto) | Cursor |
+|---|---|---|
+| Cruceta / stick izq. | arriba/abajo = Shift+Tab / Tab, izq/der = flechas | flechas (el stick izq. mueve el cursor) |
+| Stick derecho | — | mueve un mini cursor dentro de la ventana |
+| A | Enter | clic |
+| X | Espacio | clic derecho |
+| B | Escape | Escape |
+| LB / RB | Shift+Tab / Tab | Shift+Tab / Tab |
+
+**Por qué XTest y no uinput ni `movecursor`**: Hyprland tiene un solo cursor; un mouse virtual por
+uinput (`/dev/uinput` es escribible por ACL, no hacía falta root) o `hl.dsp.cursor.move` mueven ese
+cursor, el del mouse de Tomi. En cambio Xwayland corre sin `-enable-ei-portal`, así que los eventos de
+XTest (libXtst por ctypes) quedan adentro de X: los reciben las ventanas X (Steam, Proton/Wine, los
+lanzadores) y el cursor de Hyprland no se mueve (verificado: `hyprctl cursorpos` no cambia). El cursor
+de X no se dibuja (rootless), por eso la interfaz dibuja el mini cursor. Límite: ventanas Wayland
+nativas no reciben nada (la píldora lo avisa). Si la ventana no tiene el foco, el ayudante se lo da
+antes de mandar una tecla (con `cursor.no_warps` el cursor no salta).
+
+### La consola sigue lo que abrió
+
+El mismo ayudante informa cuántas ventanas hay en el escritorio de la TV. La interfaz se corre cuando
+aparece algo (aunque lo haya abierto otro, p. ej. un diálogo de Steam) y, cuando la TV queda vacía 5 s
+(cerrado con el menú, desde el juego o a mano desde el escritorio), vuelve a Inicio. Si lo lanzado no
+abre ninguna ventana en 2 min, también vuelve.

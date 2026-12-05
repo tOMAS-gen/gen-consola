@@ -249,8 +249,26 @@ class TestAcciones(Base):
             run.assert_not_called()
             popen.assert_not_called()
         self.assertEqual(codigo, 0)
-        self.assertEqual(r["comandos"], [["steam", "steam://rungameid/730"]])
+        self.assertEqual(r["comandos"][-1], ["steam", "steam://rungameid/730"])
         self.assertFalse((self.estado / "recientes.json").exists())
+
+    def test_juego_marca_el_lanzamiento_para_tv_ventanas(self):
+        with mock.patch("shutil.which", return_value="/usr/bin/hyprctl"):
+            codigo, r = self.correr("--simular", "abrir", "juego", "730")
+        self.assertEqual(r["comandos"], [["hyprctl", "eval", "GEN_CONSOLA_LANZANDO = os.time()"],
+                                         ["steam", "steam://rungameid/730"]])
+
+    def test_big_picture(self):
+        apps = json.loads((self.tmp / "config" / "apps.json").read_text()) if (self.tmp / "config" / "apps.json").exists() else []
+        apps.append({"origen": "desktop", "id": "steam", "nombre": "Steam Big Picture",
+                     "especial": "bigpicture"})
+        (self.tmp / "config" / "apps.json").write_text(json.dumps(apps))
+        with mock.patch("shutil.which", return_value="/usr/bin/hyprctl"):
+            codigo, r = self.correr("--simular", "abrir", "app", "desktop", "steam")
+        self.assertEqual(codigo, 0, r)
+        # sin env GEN_CONSOLA=1 ni hl.exec_cmd: la ventana la abre el Steam que ya corre
+        self.assertEqual(r["comandos"], [["hyprctl", "eval", "GEN_CONSOLA_LANZANDO = os.time()"],
+                                         ["steam", "steam://open/bigpicture"]])
 
     def test_abrir_app_web_en_tv(self):
         codigo, r = self.correr("abrir", "app", "web", "youtube", "--simular")
@@ -311,10 +329,13 @@ class TestAcciones(Base):
 
     def test_ejecucion_real_registra_recientes(self):
         """Sin --simular, con subprocess simulado: lanza y registra en recientes."""
-        with mock.patch("subprocess.Popen") as popen:
+        with mock.patch("subprocess.Popen") as popen, mock.patch("subprocess.run") as run:
             codigo, r = self.correr("abrir", "juego", "730")
         self.assertEqual(r, {"ok": True})
         popen.assert_called_once()
+        # la marca para tv-ventanas.lua va por run (si hay hyprctl), nunca al Hyprland de verdad
+        for c in run.call_args_list:
+            self.assertEqual(c.args[0], accion.MARCA_LANZAMIENTO)
         with mock.patch("subprocess.run") as run, mock.patch("subprocess.Popen"):
             run.return_value = subprocess.CompletedProcess([], 0, "ok", "")
             p = self.tmp / "tema.mp3"

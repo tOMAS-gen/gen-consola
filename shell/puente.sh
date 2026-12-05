@@ -5,6 +5,8 @@
 #   puente.sh datos <comando> [args]     → backend/datos.py   (contrato 2)
 #   puente.sh accion <comando> [args]    → backend/accion.py  (contrato 3)
 #   puente.sh mando                      → ayudante/mando.py  (contrato 1)
+#   puente.sh puntero                    → ayudante/puntero.py (mando → ventanas ajenas en la TV,
+#                                          y cuántas ventanas hay en la TV)
 #   puente.sh sistema <comando> [args]   → backend/sistema.py (red, idioma, Android, energía…)
 #
 # Si la parte real todavía no existe, o si CONSOLA_SIMULADO=1, responde con shell/simulado/*.json
@@ -57,5 +59,16 @@ case "$tipo" in
       while kill -0 "$PPID" 2>/dev/null && kill -0 "$hijo" 2>/dev/null; do sleep 2; done
       kill "$hijo" 2>/dev/null; wait "$hijo" 2>/dev/null
     fi ;;
-  *) echo "uso: puente.sh datos|accion|sistema|mando …" >&2; exit 2 ;;
+  puntero)
+    # Igual que el mando: vive mientras viva la interfaz. En pruebas/simulado no se lanza
+    # (manda teclas y clics a XWayland).
+    if simulado "$REPO/ayudante/puntero.py" || [ "${CONSOLA_PRUEBA:-0}" = "1" ]; then
+      while kill -0 "$PPID" 2>/dev/null; do sleep 3; done
+    else
+      python3 -u "$REPO/ayudante/puntero.py" "$@" & hijo=$!
+      trap 'kill $hijo 2>/dev/null' EXIT TERM INT
+      while kill -0 "$PPID" 2>/dev/null && kill -0 "$hijo" 2>/dev/null; do sleep 2; done
+      kill "$hijo" 2>/dev/null; wait "$hijo" 2>/dev/null
+    fi ;;
+  *) echo "uso: puente.sh datos|accion|sistema|mando|puntero …" >&2; exit 2 ;;
 esac

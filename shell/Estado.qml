@@ -273,6 +273,7 @@ Singleton {
         }
         accion(args, d => {
             if (d.simulado) { avisar("Simulado: " + args.join(" ")); return; }
+            tvConVentana = ventanasTv > 0;
             enCurso = item;
             oculta = true;
         });
@@ -280,7 +281,7 @@ Singleton {
     function cerrarEnCurso() {
         menuHome = false;
         if (!enCurso) { avisar("No hay nada abierto"); return; }
-        accion(["cerrar"], () => { enCurso = null; oculta = false; });
+        accion(["cerrar"], () => { enCurso = null; tvConVentana = false; oculta = false; });
     }
     signal volumenCambiado()                 // lo muestra componentes/IndicadorVolumen.qml
     function cambiarVolumen(delta) {
@@ -345,4 +346,55 @@ Singleton {
         onExited: reinicioMando.start()
     }
     Timer { id: reinicioMando; interval: 3000; onTriggered: mando.running = true }
+
+    // ---------- Ventanas de la TV y mando como puntero (ayudante/puntero.py) ----------
+    // El ayudante informa cuántas ventanas hay en el escritorio de la TV y si el mando está
+    // manejando una ventana ajena (lanzador, «Iniciando…» de Steam…): ver componentes/PunteroMando.qml.
+    property var puntero: ({ activo: false, modo: "teclas", x: 0.5, y: 0.5, titulo: "", compatible: true })
+    property int ventanasTv: 0
+    property bool tvConVentana: false        // ya apareció algo en la TV desde que se lanzó
+    function eventoPuntero(ev) {
+        if (ev.ev === "puntero") { puntero = ev; return; }
+        if (ev.ev !== "tv") return;
+        ventanasTv = ev.ventanas;
+        if (ev.ventanas > 0) {
+            // Apareció algo en la TV (lo lanzado, un diálogo de Steam o un juego abierto desde otro
+            // lado): la consola se corre y queda «en curso» para el menú Home (Cerrar).
+            volverTv.stop();
+            tvConVentana = true;
+            if (!enCurso) enCurso = { tipo: "ventana", nombre: ev.titulo || "Ventana" };
+            if (!oculta && !menuHome && !dialogo) oculta = true;
+        } else if (tvConVentana && (enCurso || oculta)) {
+            volverTv.restart();
+        }
+    }
+    // Se cerró todo lo de la TV (con el menú, desde el juego o a mano desde el escritorio):
+    // volver a Inicio con el foco del mando. Espera un poco: entre el lanzador y el juego,
+    // o entre «Iniciando…» y la ventana del juego, la TV queda vacía unos segundos.
+    Timer {
+        id: volverTv
+        interval: 5000
+        onTriggered: {
+            if (e.ventanasTv > 0) return;
+            e.enCurso = null; e.tvConVentana = false;
+            if (e.oculta) e.volverAlInicio();
+        }
+    }
+    // Lanzado pero nunca apareció nada en la TV (falló, o Steam no abrió el juego): volver igual.
+    Timer {
+        id: sinVentana
+        interval: 120000
+        onTriggered: { if (e.enCurso && !e.tvConVentana && e.ventanasTv === 0) { e.enCurso = null; e.volverAlInicio(); } }
+    }
+    onEnCursoChanged: { if (enCurso && !tvConVentana) sinVentana.restart(); }
+    Process {
+        id: procPuntero
+        running: true
+        command: [Quickshell.shellPath("puente.sh"), "puntero"]
+        stdout: SplitParser {
+            onRead: linea => { try { e.eventoPuntero(JSON.parse(linea)); } catch (err) {} }
+        }
+        onExited: reinicioPuntero.start()
+    }
+    Timer { id: reinicioPuntero; interval: 3000; onTriggered: procPuntero.running = true }
 }

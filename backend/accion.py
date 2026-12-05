@@ -83,10 +83,31 @@ def comando_navegador(url):
     return ["xdg-open", url]
 
 
+MARCA_LANZAMIENTO = ["hyprctl", "eval", "GEN_CONSOLA_LANZANDO = os.time()"]
+
+
+def lanzar_steam(url, simular):
+    """Pasa una URL steam:// al Steam que corre (o lo arranca).
+
+    Antes avisa a modo/tv-ventanas.lua que la consola está lanzando algo de Steam: durante 2 minutos
+    las ventanas de Steam sin título conocido («Iniciando…» recién abierta, diálogos) van a la TV
+    en vez de ocultarse. La marca es de mejor esfuerzo: si falla, se lanza igual."""
+    cmd = ["steam", url]
+    marca = [MARCA_LANZAMIENTO] if shutil.which("hyprctl") else []
+    if simular:
+        return correr(marca + [cmd], simular)
+    for m in marca:
+        try:
+            subprocess.run(m, capture_output=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return correr([cmd], simular, desacoplar=True)
+
+
 def abrir_juego(appid, prefs, simular):
     if not re.fullmatch(r"\d+", appid):
         raise ErrorAccion(f"id de juego inválido: {appid}")
-    res = correr([["steam", f"steam://rungameid/{appid}"]], simular, desacoplar=True)
+    res = lanzar_steam(f"steam://rungameid/{appid}", simular)
     if not simular:
         j = next((j for j in datos.juegos() if j["id"] == appid), {})
         registrar_uso("juego", id=appid, origen="steam", nombre=j.get("nombre", appid),
@@ -101,6 +122,13 @@ def abrir_app(origen, app_id, prefs, simular):
         entrada = {"origen": "android", "id": app_id}  # instalada en Waydroid, aunque no esté curada
     if entrada is None:
         raise ErrorAccion(f"app no está en config/apps.json: {origen} {app_id}")
+    if entrada.get("especial") == "bigpicture":
+        # La ventana de Big Picture la crea el Steam que ya corre (no hereda reglas ni GEN_CONSOLA):
+        # modo/tv-ventanas.lua la reconoce por el título y la pone en la TV a pantalla completa.
+        res = lanzar_steam("steam://open/bigpicture", simular)
+        if not simular:
+            registrar_uso("app", id=app_id, origen=origen, nombre=entrada.get("nombre", app_id))
+        return res
     if entrada.get("comando"):
         cmd = list(entrada["comando"])
     elif origen == "desktop":

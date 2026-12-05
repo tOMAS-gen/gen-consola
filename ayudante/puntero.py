@@ -86,6 +86,7 @@ class Puntero:
         self.home = False
         self.pantalla = "juego"
         self.n_tv = None
+        self.lista_tv = []
         self._ultimo = None
 
     # -- Hyprland ------------------------------------------------------------
@@ -103,6 +104,7 @@ class Puntero:
         self.activa = activa if activa and activa.get("address") else None
         en_tv = [c for c in clientes if self.en_tv(c)]
         en_tv.sort(key=lambda c: c.get("focusHistoryID", 99))
+        self.lista_tv = en_tv
         eventos = []
         if len(en_tv) != self.n_tv:
             self.n_tv = len(en_tv)
@@ -172,10 +174,10 @@ class Puntero:
                 self.forzado = False
                 if self.objetivo:
                     self.apagados.add(self.objetivo["address"])
-            elif self.objetivo or self.n_tv:
+            elif self.objetivo or self.lista_tv:
                 self.forzado = True
-                if self.objetivo:
-                    self.apagados.discard(self.objetivo["address"])
+                self.objetivo = self.objetivo or self.lista_tv[0]
+                self.apagados.discard(self.objetivo["address"])
             return [], self.estado()
         if not self.activo or self.home:
             return [], []
