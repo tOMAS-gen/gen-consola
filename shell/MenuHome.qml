@@ -14,7 +14,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "gen-consola-menu"
-    WlrLayershell.keyboardFocus: Estado.menuHome && !Estado.prueba ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand  // nunca Exclusive: el mando no necesita el teclado
 
     property int indice: 1
     readonly property var opciones: [

@@ -22,7 +22,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "gen-consola"
     WlrLayershell.keyboardFocus: cortina.activa ? WlrKeyboardFocus.None
-        : Estado.prueba || Estado.menuHome ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
+        : WlrKeyboardFocus.OnDemand  // nunca Exclusive: le roba el teclado al escritorio de Tomi
 
     onWidthChanged: Tema.u = width / 100
     Component.onCompleted: {
