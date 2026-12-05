@@ -125,3 +125,15 @@ Notas:
 - Ventanas sueltas por app en vez de una pantalla completa: `waydroid prop set persist.waydroid.multi_windows true` y reiniciar la sesión.
 - Para Google Play hay que registrar el Android ID en <https://www.google.com/android/uncertified> (`sudo waydroid shell -- sh -c "sqlite3 /data/data/*/*/gservices.db 'select * from main where name = \"android_id\";'"`).
 - Mientras Waydroid no esté, `backend/datos.py apps` agrega `{"aviso":"waydroid-no-instalado"}` (contrato 2).
+
+## La TV es solo de la consola
+
+Mientras el modo está activo:
+
+- `~/.cache/gen-consola/activo` existe (adentro, la salida de la TV). La barra de `~/.config/quickshell`
+  lo observa (`Estado.salidaTv`, `Estado.pantallas`, `Estado.pantallaFoco`): sin barra ni Capa en la TV,
+  y notificaciones, emergentes, OSD, búsqueda, atajos, Proyectar y menús siempre en otra pantalla.
+- `modo/tv-ventanas.lua` se carga con `hyprctl eval` (sin tocar `hyprland.lua`): toda ventana que abre
+  en la TV sin la marca `GEN_CONSOLA=1` en su entorno (la pone `backend/accion.py` al lanzar) ni clase de
+  juego (`cs2`, `gamescope`, `steam_app_*`) se manda, sin robar el foco, al escritorio activo del otro
+  monitor. `off` lo duerme (`GEN_CONSOLA_TV = nil`); desaparece del todo con el próximo `hyprctl reload`.

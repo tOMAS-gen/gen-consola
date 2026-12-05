@@ -244,6 +244,7 @@ cmd_on() {
 cmd_off() {
     if [ ! -f "$ESTADO" ]; then
         log "no está activo (no hay $ESTADO)"
+        [ -f "$ACTIVO" ] && tv_exclusiva_off   # marca colgada de un on que no terminó
         echo '{"ok":true,"aviso":"no-activo"}'
         return 0
     fi
