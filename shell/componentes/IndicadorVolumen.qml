@@ -28,8 +28,18 @@ PanelWindow {
 
     Connections {
         target: Estado
-        function onVolumenCambiado() { ind.mostrar = true; ocultar.restart(); }
+        function onVolumenCambiado() {
+            ind.mostrar = true; ocultar.restart();
+            if (!pitido.running) {                 // como la tele: un "bip" al nivel nuevo
+                if (!Estado.prueba) Quickshell.execDetached(["pw-play", "--target", "gen_consola",
+                    "/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga"]);
+                pitido.start();
+            }
+        }
     }
+    // Bip de referencia por la salida de la consola (sink gen_consola), como hace el escritorio.
+    // El Timer evita que al mantener LT/RT se encimen: como mucho un bip cada 150 ms.
+    Timer { id: pitido; interval: 150 }
     Timer { id: ocultar; interval: 1500; onTriggered: ind.mostrar = false }
 
     Rectangle {
