@@ -1,0 +1,5 @@
+*:Casa:82:WPA2
+ :Casa:40:WPA2
+ :Vecino\:2:41:WPA2 WPA3
+ :Bar:27:
+ ::15:WPA2
