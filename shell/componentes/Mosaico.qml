@@ -43,7 +43,7 @@ Item {
         radius: m.radio
         clip: true
         readonly property var deg: Tema.degradadoDe(m.item ? m.item.nombre : "")
-        color: m.enfocado ? Tema.seleccion : Tema.fondoPanel
+        color: m.enfocado ? Tema.seleccion : Tema.tarjeta
         Behavior on color { ColorAnimation { duration: Tema.animRapida } }
         gradient: m.estiloAplicacion ? null : portada
         Gradient {

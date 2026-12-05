@@ -40,59 +40,61 @@ Item {
 
     TituloSeccion { x: Tema.margenContenido; y: 3 * Tema.u; titulo: "Aplicaciones" }
 
-    Column {
-        x: Tema.margenContenido; y: 9 * Tema.u
-        width: parent.width - x - Tema.margenDerecho
-        spacing: 1.5 * Tema.u
+    component Grupo: Tarjeta {
+        id: grupo
+        required property int indiceFila
+        required property string titulo
+        required property string icono
+        required property string tituloVacio
+        required property string mensajeVacio
+        readonly property var apps: s.filas[indiceFila]
+        readonly property bool conFoco: s.activa && !Estado.enLateral && s.fila === indiceFila
+        implicitHeight: contenido.implicitHeight + 2.4 * Tema.u
 
-        // ---- Programas ----
         Column {
-            width: parent.width
-            spacing: 1 * Tema.u
-            Texto { text: "Programas"; tam: 1.6; font.weight: Font.DemiBold; color: Tema.tenue }
+            id: contenido
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 1.2 * Tema.u }
+            spacing: 0.6 * Tema.u
+
+            EncabezadoTarjeta { icono: grupo.icono; titulo: grupo.titulo }
             FilaMosaicos {
                 width: parent.width
-                visible: s.programas.length > 0
-                modelo: s.programas
-                indice: s.activa && !Estado.enLateral && s.fila === 0 ? s.indices[0] : -1
+                visible: grupo.apps.length > 0
+                modelo: grupo.apps
+                indice: grupo.conFoco ? s.indices[grupo.indiceFila] : -1
                 onActivado: (item, i) => Estado.lanzar(item)
             }
             MensajeVacio {
-                visible: s.programas.length === 0
-                width: 50 * Tema.u
-                enfocado: s.activa && !Estado.enLateral && s.fila === 0
-                icono: "view-app-grid"
-                titulo: "Sin programas"
-                texto: "Agregalos a la lista curada (config/apps.json)."
+                width: parent.width
+                visible: grupo.apps.length === 0
+                enfocado: grupo.conFoco
+                icono: grupo.icono
+                titulo: grupo.tituloVacio
+                texto: grupo.mensajeVacio
             }
         }
+    }
 
-        // ---- Android ----
-        Item {
+    Column {
+        x: Tema.margenContenido; y: 9 * Tema.u
+        width: parent.width - x - Tema.margenDerecho
+        spacing: 1.2 * Tema.u
+
+        Grupo {
             width: parent.width
-            implicitHeight: grupoAndroid.implicitHeight
-            Tarjeta { anchors.fill: grupoAndroid; anchors.margins: -Tema.u }
-            Column {
-                id: grupoAndroid
-                width: parent.width
-                spacing: 1 * Tema.u
-                Texto { text: "Android"; tam: 1.6; font.weight: Font.DemiBold; color: Tema.tenue }
-                FilaMosaicos {
-                    width: parent.width
-                    visible: s.androidApps.length > 0
-                    modelo: s.androidApps
-                    indice: s.activa && !Estado.enLateral && s.fila === 1 ? s.indices[1] : -1
-                    onActivado: (item, i) => Estado.lanzar(item)
-                }
-                MensajeVacio {
-                    visible: s.androidApps.length === 0
-                    width: parent.width
-                    enfocado: s.activa && !Estado.enLateral && s.fila === 1
-                    icono: "phone"
-                    titulo: Estado.avisoAndroid ? "Android no disponible" : "Sin apps de Android"
-                    texto: Estado.mensajeAndroid
-                }
-            }
+            indiceFila: 0
+            titulo: "Programas"
+            icono: "view-app-grid"
+            tituloVacio: "Sin programas"
+            mensajeVacio: "Agregalos a la lista curada (config/apps.json)."
+        }
+        Grupo {
+            width: parent.width
+            indiceFila: 1
+            titulo: "Android"
+            icono: "phone"
+            tituloVacio: Estado.avisoAndroid ? "Android no disponible" : "Sin apps de Android"
+            mensajeVacio: Estado.mensajeAndroid
         }
     }
 }
