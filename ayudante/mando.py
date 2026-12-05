@@ -75,13 +75,13 @@ ABS_HAT0X = 0x10
 ABS_HAT0Y = 0x11
 
 # Mapeo de teclas evdev -> nombre del contrato.
-# Con el driver xpad (receptor 8BitDo en modo X-input) el botón X del mando
-# llega como BTN_NORTH(0x133) y el Y como BTN_WEST(0x134).
+# Con el receptor 8BitDo Ultimate 2C (xpad) se verificó con el mando real
+# (5/12/2026): el botón X llega como BTN_WEST(0x134) y el Y como BTN_NORTH(0x133).
 MAPA_BOTONES = {
     BTN_SOUTH: "a",
     BTN_EAST: "b",
-    BTN_NORTH: "x",
-    BTN_WEST: "y",
+    BTN_WEST: "x",
+    BTN_NORTH: "y",
     BTN_TL: "lb",
     BTN_TR: "rb",
     BTN_TL2: "lt",
@@ -348,67 +348,139 @@ def leer_bateria(ruta_evento, raiz_sys="/sys"):
 
 
 # --- Bucles principales -----------------------------------------------------
+def buscar_dispositivos(directorio="/dev/input/by-id"):
+    """Todos los joysticks (*-event-joystick), los 8BitDo primero, sin repetir el
+    mismo /dev/input/eventN. Puede haber más de un mando (p. ej. dos receptores)."""
+    candidatos = sorted(glob.glob(os.path.join(directorio, "*-event-joystick")))
+    preferidos = [c for c in candidatos if "8bitdo" in os.path.basename(c).lower()]
+    vistos, rutas = set(), []
+    for c in preferidos + [c for c in candidatos if c not in preferidos]:
+        real = os.path.realpath(c)
+        if os.path.exists(real) and real not in vistos:
+            vistos.add(real)
+            rutas.append(c)
+    return rutas
+
+
+class Mezclador:
+    """Junta los eventos de varios mandos en una sola secuencia del contrato.
+
+    Un botón está apretado mientras lo tenga apretado algún mando: press cuando
+    el primero lo aprieta, release cuando lo suelta el último. connected sale con
+    el primer mando y disconnected cuando no queda ninguno."""
+
+    def __init__(self):
+        self.mandos = 0
+        self.cuenta = {}
+
+    def conectar(self, nombre, bateria):
+        self.mandos += 1
+        if self.mandos == 1:
+            return [{"ev": "connected", "nombre": nombre, "bateria": bateria}]
+        return []
+
+    def desconectar(self, sueltas):
+        salida = [e for ev in sueltas for e in self.filtrar(ev)]
+        self.mandos = max(0, self.mandos - 1)
+        if self.mandos == 0:
+            self.cuenta.clear()
+            salida.append({"ev": "disconnected"})
+        return salida
+
+    def filtrar(self, ev):
+        btn, tipo = ev.get("btn"), ev.get("ev")
+        n = self.cuenta.get(btn, 0)
+        if tipo == "press":
+            self.cuenta[btn] = n + 1
+            return [ev] if n == 0 else []
+        if tipo == "release":
+            if n <= 0:
+                return []
+            self.cuenta[btn] = n - 1
+            return [ev] if n == 1 else []
+        return [ev]
+
+
+def _abrir_mando(ruta):
+    fd = os.open(ruta, os.O_RDONLY | os.O_NONBLOCK)
+    rangos = {}
+    for eje in RANGOS_DEFECTO:
+        r = eviocgabs(fd, eje)
+        if r:
+            rangos[eje] = r
+    return {"fd": fd, "proc": Procesador(rangos), "pendiente": b"",
+            "nombre": eviocgname(fd) or os.path.basename(ruta)}
+
+
 def bucle_dispositivo(ruta_fija=None, crudo=False, salida=None):
+    """Lee todos los mandos a la vez (o solo ruta_fija) y vuelve a buscar cada 1 s."""
     salida = salida or sys.stdout
-    ultimo_error = None
-    while True:
-        ruta = ruta_fija or buscar_dispositivo()
-        if not ruta:
-            time.sleep(1.0)
-            continue
+    errores = {}
+    abiertos = {}          # ruta real -> estado del mando
+    mezcla = Mezclador()
+    proxima_busqueda = 0.0
+
+    def cerrar(real):
+        m = abiertos.pop(real)
         try:
-            fd = os.open(ruta, os.O_RDONLY | os.O_NONBLOCK)
-        except OSError as e:
-            if str(e) != ultimo_error:
-                sys.stderr.write("mando: no puedo abrir %s: %s\n" % (ruta, e))
-                ultimo_error = str(e)
-            time.sleep(1.0)
-            continue
-        ultimo_error = None
-        rangos = {}
-        for eje in RANGOS_DEFECTO:
-            r = eviocgabs(fd, eje)
-            if r:
-                rangos[eje] = r
-        proc = Procesador(rangos)
-        nombre = eviocgname(fd) or os.path.basename(ruta)
-        emitir({"ev": "connected", "nombre": nombre, "bateria": leer_bateria(ruta)}, salida)
-        pendiente = b""
-        try:
-            while True:
-                venc = proc.proximo_vencimiento()
-                espera = None if venc is None else max(0.0, venc - time.monotonic())
-                listos, _, _ = select.select([fd], [], [], espera)
-                ahora = time.monotonic()
-                if listos:
-                    try:
-                        datos = os.read(fd, TAM_EVENTO * 64)
-                    except BlockingIOError:
-                        datos = None
-                    if datos == b"":
-                        raise OSError(errno.ENODEV, "fin de archivo")
-                    if datos:
-                        datos = pendiente + datos
-                        corte = len(datos) - len(datos) % TAM_EVENTO
-                        pendiente = datos[corte:]
-                        for tipo, codigo, valor in decodificar(datos[:corte]):
-                            if crudo and tipo != EV_SYN:
-                                sys.stderr.write("crudo tipo=%d codigo=0x%03x valor=%d\n"
-                                                 % (tipo, codigo, valor))
-                            for ev in proc.procesar(tipo, codigo, valor, ahora):
-                                emitir(ev, salida)
-                for ev in proc.tick(ahora):
-                    emitir(ev, salida)
+            os.close(m["fd"])
         except OSError:
-            for ev in proc.soltar_todo():
-                emitir(ev, salida)
-            emitir({"ev": "disconnected"}, salida)
-        finally:
+            pass
+        for ev in mezcla.desconectar(m["proc"].soltar_todo()):
+            emitir(ev, salida)
+
+    while True:
+        ahora = time.monotonic()
+        if ahora >= proxima_busqueda:
+            proxima_busqueda = ahora + 1.0
+            for ruta in ([ruta_fija] if ruta_fija else buscar_dispositivos()):
+                real = os.path.realpath(ruta)
+                if real in abiertos:
+                    continue
+                try:
+                    m = _abrir_mando(real)
+                except OSError as e:
+                    if errores.get(real) != str(e):
+                        sys.stderr.write("mando: no puedo abrir %s: %s\n" % (ruta, e))
+                        errores[real] = str(e)
+                    continue
+                errores.pop(real, None)
+                abiertos[real] = m
+                for ev in mezcla.conectar(m["nombre"], leer_bateria(ruta)):
+                    emitir(ev, salida)
+        espera = max(0.0, proxima_busqueda - time.monotonic())
+        for m in abiertos.values():
+            venc = m["proc"].proximo_vencimiento()
+            if venc is not None:
+                espera = min(espera, max(0.0, venc - time.monotonic()))
+        fds = {m["fd"]: real for real, m in abiertos.items()}
+        listos = select.select(list(fds), [], [], espera)[0] if fds else time.sleep(espera) or []
+        ahora = time.monotonic()
+        for fd in listos:
+            real = fds[fd]
+            m = abiertos[real]
             try:
-                os.close(fd)
+                datos = os.read(fd, TAM_EVENTO * 64)
+                if datos == b"":
+                    raise OSError(errno.ENODEV, "fin de archivo")
+            except BlockingIOError:
+                continue
             except OSError:
-                pass
-        time.sleep(1.0)
+                cerrar(real)
+                continue
+            datos = m["pendiente"] + datos
+            corte = len(datos) - len(datos) % TAM_EVENTO
+            m["pendiente"] = datos[corte:]
+            for tipo, codigo, valor in decodificar(datos[:corte]):
+                if crudo and tipo != EV_SYN:
+                    sys.stderr.write("crudo %s tipo=%d codigo=0x%03x valor=%d\n"
+                                     % (os.path.basename(real), tipo, codigo, valor))
+                for ev in m["proc"].procesar(tipo, codigo, valor, ahora):
+                    for e in mezcla.filtrar(ev):
+                        emitir(e, salida)
+        for m in abiertos.values():
+            for ev in m["proc"].tick(ahora):
+                emitir(ev, salida)
 
 
 TECLAS_PRUEBA = {

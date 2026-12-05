@@ -47,8 +47,8 @@ class TestDecodificar(unittest.TestCase):
 class TestBotones(unittest.TestCase):
     def test_todos_los_botones(self):
         esperado = {
-            mando.BTN_SOUTH: "a", mando.BTN_EAST: "b", mando.BTN_NORTH: "x",
-            mando.BTN_WEST: "y", mando.BTN_TL: "lb", mando.BTN_TR: "rb",
+            mando.BTN_SOUTH: "a", mando.BTN_EAST: "b", mando.BTN_WEST: "x",
+            mando.BTN_NORTH: "y", mando.BTN_TL: "lb", mando.BTN_TR: "rb",
             mando.BTN_TL2: "lt", mando.BTN_TR2: "rt", mando.BTN_THUMBL: "l3",
             mando.BTN_THUMBR: "r3", mando.BTN_START: "start",
             mando.BTN_SELECT: "select", mando.BTN_MODE: "home",
@@ -262,6 +262,33 @@ class TestEntorno(unittest.TestCase):
         s = io.StringIO()
         mando.emitir({"ev": "press", "btn": "a"}, s)
         self.assertEqual(s.getvalue(), '{"ev":"press","btn":"a"}\n')
+
+
+class TestVariosMandos(unittest.TestCase):
+    def test_mezclador(self):
+        m = mando.Mezclador()
+        self.assertEqual(m.conectar("uno", None)[0]["ev"], "connected")
+        self.assertEqual(m.conectar("dos", None), [])          # el segundo no repite connected
+        self.assertEqual(m.filtrar({"ev": "press", "btn": "a"}), [{"ev": "press", "btn": "a"}])
+        self.assertEqual(m.filtrar({"ev": "press", "btn": "a"}), [])   # el otro mando también
+        self.assertEqual(m.filtrar({"ev": "release", "btn": "a"}), [])
+        self.assertEqual(m.filtrar({"ev": "release", "btn": "a"}), [{"ev": "release", "btn": "a"}])
+        m.filtrar({"ev": "press", "btn": "b"})
+        # se desconecta uno con b apretado: suelta b, pero queda un mando
+        self.assertEqual(m.desconectar([{"ev": "release", "btn": "b"}]),
+                         [{"ev": "release", "btn": "b"}])
+        self.assertEqual(m.desconectar([]), [{"ev": "disconnected"}])
+
+    def test_buscar_dispositivos_todos_sin_repetir(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n in ("e1", "e2"):
+                open(os.path.join(d, n), "w").close()
+            os.symlink(os.path.join(d, "e1"), os.path.join(d, "usb-8BitDo_A-event-joystick"))
+            os.symlink(os.path.join(d, "e2"), os.path.join(d, "usb-8BitDo_B-event-joystick"))
+            os.symlink(os.path.join(d, "e2"), os.path.join(d, "usb-Otro-event-joystick"))
+            rutas = mando.buscar_dispositivos(d)
+            self.assertEqual(len(rutas), 2)
+            self.assertTrue(all("8BitDo" in r for r in rutas))
 
 
 if __name__ == "__main__":

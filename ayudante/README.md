@@ -23,8 +23,10 @@ Salida de ejemplo:
 
 ## Comportamiento
 
-- **Detección**: busca `/dev/input/by-id/*-event-joystick`, prefiriendo los que
-  contienen `8BitDo`. Si no hay ninguno, reintenta cada 1 s.
+- **Detección**: abre **todos** los `/dev/input/by-id/*-event-joystick` a la vez
+  (8BitDo primero) y vuelve a buscar cada 1 s, así que sirve con dos receptores o
+  dos mandos: un botón queda apretado mientras lo apriete alguno. `connected` sale
+  con el primer mando y `disconnected` cuando no queda ninguno.
 - **Reconexión**: si el dispositivo desaparece (mando apagado, receptor
   desenchufado) emite `release` de todo lo apretado, luego `disconnected`, y
   vuelve a buscar solo. Al volver emite `connected`.
@@ -54,8 +56,8 @@ Salida de ejemplo:
 |---|---|---|
 | A | `BTN_SOUTH` 0x130 | `a` |
 | B | `BTN_EAST` 0x131 | `b` |
-| X | `BTN_NORTH` 0x133 | `x` |
-| Y | `BTN_WEST` 0x134 | `y` |
+| X | `BTN_WEST` 0x134 | `x` |
+| Y | `BTN_NORTH` 0x133 | `y` |
 | LB / RB | `BTN_TL` 0x136 / `BTN_TR` 0x137 | `lb` / `rb` |
 | LT / RT | `ABS_Z` / `ABS_RZ` (o `BTN_TL2` 0x138 / `BTN_TR2` 0x139) | `lt` / `rt` |
 | Select (⧉, vista) | `BTN_SELECT` 0x13a | `select` |
@@ -65,6 +67,16 @@ Salida de ejemplo:
 | Cruceta | `ABS_HAT0X/Y` (o `BTN_DPAD_*` 0x220–0x223) | `up down left right` |
 | Stick izquierdo | `ABS_X/ABS_Y` | `up down left right` |
 | Traseros izq./der. | `BTN_GRIPL/R(2)` 0x224–0x227, `BTN_TRIGGER_HAPPY1/2` o `5/6` | `back_l` / `back_r` |
+
+### Prueba con el mando real y Steam abierto (5/12/2026, integración)
+
+Con `python3 ayudante/mando.py --crudo` y Tomi apretando cada botón: llegan A, B, X, Y,
+LB, RB, LT, RT (analógicos), Select, Start, Home, L3 y la cruceta/stick. **X llega como
+0x134 e Y como 0x133** (al revés de lo que se suponía; corregido). Steam abre el mismo
+`event` sin `EVIOCGRAB` (se comprobó tomando y soltando el grab) y, con «Steam Input para
+controles de Xbox» desactivado, no crea «Steam Virtual Gamepad»: la consola ve todo.
+En la PC hay **dos** receptores 8BitDo (USB 1-8 y 1-9); antes solo se abría el primero por
+orden alfabético, por eso a veces "no llegaba nada".
 
 ### Qué se verificó con el mando real (5/12/2026)
 

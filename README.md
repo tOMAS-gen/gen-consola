@@ -37,7 +37,9 @@ Ajustes en `config/preferencias.json` (salida de la TV, carpetas de video, ruta 
 Steam lee el mismo mando (sin tomarlo en exclusiva: la consola ve todos los botones igual), y por
 defecto **abre Steam Big Picture al apretar Home**. Para que Home solo abra el menú de la consola:
 
-> Steam → Configuración → Control → desactivar **«El botón Guía se centra en Steam»**.
+> Steam → Configuración → Control → desactivar **«El botón Guía se centra en Steam»** y
+> **«Activar las secuencias del botón Guía»** (si no, Home + otro botón dispara atajos de Steam).
+> «Steam Input para controles de Xbox» puede quedar desactivado: así Steam no crea un mando virtual.
 
 Steam guarda ese ajuste en su nube/cliente, no en un archivo que se pueda tocar de forma fiable desde
 `modo.sh`, por eso queda como paso manual.

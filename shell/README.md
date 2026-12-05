@@ -22,15 +22,27 @@ qs -p shell ipc call consola recargar          # volver a pedir los datos al bac
 
 ## Controles
 
-| Mando | Teclado | Qué hace |
+| Mando | Teclado | En toda la consola |
 |---|---|---|
 | Cruceta / stick izq. | Flechas | Mover el foco (en el borde izquierdo entra a la barra lateral) |
 | A | Enter / Espacio | Abrir / elegir |
-| B | Esc / Retroceso | Atrás (en Archivos sube de carpeta) |
-| LB / RB | Q / E, RePág / AvPág | Sección anterior / siguiente |
-| Y | Y | Opciones (pendiente) |
+| B | Esc / Retroceso | Atrás (en Archivos sube de carpeta; en una sección vuelve a Inicio) |
+| LB / RB | Q / E, RePág / AvPág | Sección anterior / siguiente (da la vuelta) |
+| LT / RT | — | Bajar / subir el volumen 5 % (muestra el aviso). Con un juego abierto no hacen nada: los usa el juego |
 | Home | F1 / Inicio | Abre o cierra el menú Home, **también con un juego abierto** |
-| Start | Menú | Abre el menú Home |
+| Start | Menú | Abre el menú Home (dentro del menú, lo cierra) |
+| Select + Start + L3 | Super + F12 | Prender / apagar el Modo Entretenimiento (`modo/combo.py`) |
+
+Botones que dependen de la pantalla:
+
+| Pantalla | X | Y |
+|---|---|---|
+| Inicio, Juegos | — | Opciones del enfocado (por ahora solo avisa «pendiente») |
+| Sistema → Red | Olvidar la red guardada enfocada | — |
+| Teclado en pantalla | Borrar | Mayúsculas (Start = listo, B = cancelar) |
+| Menú Home | — (◀▶ en Volumen cambia el volumen, A lo silencia) | — |
+
+Select solo se usa en la combinación de salida; R3, L3 y los traseros no tienen acción.
 
 El teclado solo funciona cuando la ventana tiene el foco (en modo normal lo toma en exclusiva; en
 `CONSOLA_PRUEBA=1` no, para no quitarle el teclado al escritorio).

@@ -77,6 +77,12 @@ Singleton {
     // Acciones: arriba abajo izq der a b x y lb rb home start select
     function entrada(accion) {
         if (accion === "home") { menuHome = !menuHome; return; }
+        // LT / RT: volumen, en cualquier pantalla de la consola (con un juego abierto los usa el juego).
+        if ((accion === "lt" || accion === "rt") && (!oculta || menuHome)) {
+            cambiarVolumen(accion === "lt" ? -0.05 : 0.05);
+            if (!menuHome) avisar("Volumen " + Math.round(((sistema.audio || {}).volumen || 0) * 100) + " %");
+            return;
+        }
         if (menuHome) { entradaMenu(accion); return; }
         if (dialogo) { manejarDialogo(accion); return; }
         if (oculta) return;                  // con algo abierto solo importa Home
@@ -292,7 +298,7 @@ Singleton {
     property string mandoNombre: ""
     readonly property var botones: ({
         up: "arriba", down: "abajo", left: "izq", right: "der",
-        a: "a", b: "b", x: "x", y: "y", lb: "lb", rb: "rb", start: "start", select: "select", home: "home"
+        a: "a", b: "b", x: "x", y: "y", lb: "lb", rb: "rb", lt: "lt", rt: "rt", start: "start", select: "select", home: "home"
     })
     function eventoMando(ev) {
         if (ev.ev === "press" || (ev.ev === "repeat" && ["up", "down", "left", "right"].indexOf(ev.btn) >= 0)) {

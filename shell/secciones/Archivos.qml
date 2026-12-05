@@ -20,8 +20,8 @@ Item {
 
     readonly property var carpetas: Estado.carpetas
     readonly property var pistas: zona === "lista"
-        ? [["A", (entradas[indice] || {}).tipo === "apk" ? "Instalar" : "Abrir"], ["B", ruta !== raiz ? "Subir" : "Carpetas"], ["⌂", "Menú"]]
-        : [["A", "Abrir"], ["B", "Atrás"], ["⌂", "Menú"]]
+        ? [["A", (entradas[indice] || {}).tipo === "apk" ? "Instalar" : "Abrir"], ["B", ruta !== raiz ? "Subir" : "Carpetas"], ["LB RB", "Sección"], ["⌂", "Menú"]]
+        : [["A", "Abrir"], ["B", "Atrás"], ["LB RB", "Sección"], ["⌂", "Menú"]]
 
     function abrirCarpeta(r) {
         ruta = Estado.expandir(r);

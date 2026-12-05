@@ -30,7 +30,7 @@ Item {
     readonly property var fijados: Estado.fijados
 
     readonly property var enfocado: zona === "grilla" ? (indice === 0 ? grande : chicos[indice - 1]) : fijados[indiceFijado]
-    readonly property var pistas: [["A", "Abrir"], ["Y", "Opciones"], ["⌂", "Menú"]]
+    readonly property var pistas: [["A", "Abrir"], ["Y", "Opciones"], ["LB RB", "Sección"], ["⌂", "Menú"]]
 
     function manejar(acc) {
         if (zona === "grilla") {
