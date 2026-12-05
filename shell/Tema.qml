@@ -24,6 +24,7 @@ Singleton {
     readonly property color foco: "#e5a9f4"
     readonly property color sombra: Qt.rgba(0, 0, 0, 0.52)
     readonly property color veloFondo: Qt.rgba(0.10, 0.09, 0.09, 0.70)
+    readonly property color negroTransicion: "#000000"
 
     // Variaciones de las superficies de GNOME para mosaicos sin portada.
     readonly property var degradados: [
@@ -66,5 +67,11 @@ Singleton {
     readonly property int animRapida: 120
     readonly property int animNormal: 200
     readonly property int animLenta: 260
+    readonly property int animEntradaConsola: 500
+    readonly property int animSalidaConsola: 300
+    readonly property real escalaConsola: 0.96
+    // easeOutQuint de la barra, e inversa para apagar la consola.
+    readonly property var curvaEntradaConsola: [0.23, 1, 0.32, 1, 1, 1]
+    readonly property var curvaSalidaConsola: [0.68, 0, 0.77, 0, 1, 1]
     readonly property real escalaFoco: 1.025
 }

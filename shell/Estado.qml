@@ -83,9 +83,12 @@ Singleton {
     signal entradaInterfaz(string accion)    // para la ventana principal
     signal entradaMenu(string accion)        // para el menú Home
 
+    property bool transicionActiva: false
+
     // Punto único de entrada de navegación: mando, teclado e IPC llegan acá.
     // Acciones: arriba abajo izq der a b x y lb rb home start select
     function entrada(accion) {
+        if (transicionActiva) return;
         if (accion === "home") { menuHome = !menuHome; return; }
         // LT / RT: volumen, en cualquier pantalla de la consola (con un juego abierto los usa el juego).
         if ((accion === "lt" || accion === "rt") && (!oculta || menuHome)) {
