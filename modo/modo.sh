@@ -1,0 +1,264 @@
+#!/usr/bin/env bash
+# gen-consola · Modo Entretenimiento (contrato 4 de docs/contratos.md)
+#
+#   modo/modo.sh on|off|estado|alternar [--simular]
+#
+# on:     guarda el estado previo en ~/.cache/gen-consola/estado.json, manda el audio
+#         por defecto a la salida HDMI de la TV, aísla el cursor de la TV (la aleja del
+#         monitor principal para que no sean contiguos), lanza la interfaz y el ayudante.
+# off:    revierte exactamente lo guardado y cierra lo que lanzó.
+# estado: imprime JSON.
+# alternar: on si está apagado, off si está encendido (lo usa modo/combo.py).
+# --simular: imprime lo que haría (con "[simular]") sin tocar nada ni escribir el estado.
+#
+# Variables para ajustar sin tocar el código:
+#   GEN_SALIDA_TV       salida de la TV (por defecto: config/preferencias.json o HDMI-A-1)
+#   GEN_AUDIO_TV        texto a buscar en el nombre/descripción del sink HDMI (por defecto SAMSUNG)
+#   GEN_INTERFAZ_CMD    comando de la interfaz (por defecto: qs -p <repo>/shell)
+#   GEN_AYUDANTE_CMD    comando del ayudante (por defecto: python3 <repo>/ayudante/mando.py);
+#                       vacío = no lanzarlo (por ejemplo, si la interfaz lo lanza ella misma)
+#   GEN_TV_X, GEN_TV_Y  posición "aislada" de la TV en el layout (por defecto 10000 x 0)
+#   GEN_CACHE           carpeta de estado (por defecto ~/.cache/gen-consola)
+set -u
+
+REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+CACHE="${GEN_CACHE:-$HOME/.cache/gen-consola}"
+ESTADO="$CACHE/estado.json"
+SIMULAR=0
+ACCION=""
+
+for a in "$@"; do
+    case "$a" in
+        --simular) SIMULAR=1 ;;
+        on|off|estado|alternar) ACCION="$a" ;;
+        -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+        *) echo "{\"error\":\"argumento desconocido: $a\"}"; exit 1 ;;
+    esac
+done
+[ -n "$ACCION" ] || { echo '{"error":"uso: modo.sh on|off|estado|alternar [--simular]"}'; exit 1; }
+
+command -v jq >/dev/null || { echo '{"error":"falta jq"}'; exit 1; }
+
+# --- Configuración -------------------------------------------------------------
+PREFS="$REPO/config/preferencias.json"
+SALIDA_TV="${GEN_SALIDA_TV:-}"
+if [ -z "$SALIDA_TV" ] && [ -f "$PREFS" ]; then
+    SALIDA_TV="$(jq -r '.salida_tv // .salida // .pantalla.salida // empty' "$PREFS" 2>/dev/null)"
+fi
+SALIDA_TV="${SALIDA_TV:-HDMI-A-1}"
+AUDIO_TV="${GEN_AUDIO_TV:-SAMSUNG}"
+TV_X="${GEN_TV_X:-10000}"
+TV_Y="${GEN_TV_Y:-0}"
+INTERFAZ_CMD="${GEN_INTERFAZ_CMD-qs -p $REPO/shell}"
+AYUDANTE_CMD="${GEN_AYUDANTE_CMD-python3 $REPO/ayudante/mando.py}"
+
+log() { echo "modo: $*" >&2; }
+
+# Ejecuta (o muestra, con --simular) un comando.
+hacer() {
+    if [ "$SIMULAR" = 1 ]; then
+        local x; printf '[simular]'
+        for x in "$@"; do
+            case "$x" in *[!A-Za-z0-9_./:@=+-]*) printf " '%s'" "$x" ;; *) printf ' %s' "$x" ;; esac
+        done; printf '\n'
+    else
+        "$@"
+    fi
+}
+
+# --- Lectura del sistema (siempre real: leer está bien) --------------------------
+monitor_tv_json() {
+    # Estado actual de la salida de la TV ("all" incluye las apagadas); null si no existe.
+    hyprctl monitors all -j 2>/dev/null | jq -c --arg s "$SALIDA_TV" \
+        '(map(select(.name==$s)) | .[0]) // null
+         | if . == null then null else
+           {nombre:.name, desactivado:.disabled, espejo:.mirrorOf, ancho:.width, alto:.height,
+            hz:.refreshRate, x:.x, y:.y, escala:.scale, transform:.transform} end'
+}
+
+sink_por_defecto() {
+    # node.name del sink de audio por defecto ("" si no se puede leer).
+    wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/^[ *]*node\.name = "\(.*\)"/\1/p' | head -1
+}
+
+sinks_json() {
+    pw-dump 2>/dev/null | jq -c '[.[] | select(.info.props."media.class"=="Audio/Sink")
+        | {id:.id, nombre:.info.props."node.name", descripcion:(.info.props."node.description" // ""),
+           apodo:(.info.props."node.nick" // "")}]'
+}
+
+sink_tv() {
+    # node.name del sink HDMI de la TV: primero HDMI que mencione $AUDIO_TV, si no cualquier HDMI.
+    sinks_json | jq -r --arg t "$AUDIO_TV" '
+        (map(select((.nombre|test("hdmi";"i")) and ((.descripcion+" "+.apodo)|contains($t))))
+         + map(select(.nombre|test("hdmi";"i")))) | .[0].nombre // empty'
+}
+
+id_de_sink() {
+    sinks_json | jq -r --arg n "$1" 'map(select(.nombre==$n)) | .[0].id // empty'
+}
+
+vivo() { [ -n "${1:-}" ] && [ "$1" != null ] && kill -0 "$1" 2>/dev/null; }
+
+# Arma la línea Lua para hyprctl eval (Hyprland 0.57+ con config en Lua).
+lua_monitor() { # salida modo posicion escala
+    printf 'hl.monitor({ output = "%s", mode = "%s", position = "%s", scale = "%s" })' "$1" "$2" "$3" "$4"
+}
+
+# Lanza un comando en segundo plano, separado de esta terminal; imprime su PID.
+lanzar() { # nombre comando...
+    local nombre="$1"; shift
+    if [ "$SIMULAR" = 1 ]; then
+        printf '[simular] setsid -f sh -c %q > %q 2>&1\n' "$*" "$CACHE/$nombre.log" >&2
+        echo null
+        return
+    fi
+    setsid sh -c "$*" >"$CACHE/$nombre.log" 2>&1 < /dev/null &
+    echo $!
+}
+
+# --- estado --------------------------------------------------------------------
+cmd_estado() {
+    local guardado='null' activo=false pi='null' pa='null'
+    if [ -f "$ESTADO" ]; then
+        guardado="$(cat "$ESTADO")"
+        activo=true
+        pi="$(jq -r '.procesos.interfaz // "null"' "$ESTADO")"
+        pa="$(jq -r '.procesos.ayudante // "null"' "$ESTADO")"
+    fi
+    local vi=false va=false
+    vivo "$pi" && vi=true
+    vivo "$pa" && va=true
+    jq -n --argjson activo "$activo" --argjson g "$guardado" \
+          --argjson tv "$(monitor_tv_json)" --arg audio "$(sink_por_defecto)" \
+          --argjson vi "$vi" --argjson va "$va" --arg salida "$SALIDA_TV" \
+          --arg interfaz "$INTERFAZ_CMD" --arg ayudante "$AYUDANTE_CMD" \
+          '{activo:$activo, salida_tv:$salida, desde:($g.desde // null),
+            procesos:{interfaz:{pid:($g.procesos.interfaz // null), vivo:$vi},
+                      ayudante:{pid:($g.procesos.ayudante // null), vivo:$va}},
+            actual:{audio_por_defecto:$audio, tv:$tv},
+            previo:($g.previo // null),
+            comandos:{interfaz:$interfaz, ayudante:$ayudante}}'
+}
+
+# --- on ------------------------------------------------------------------------
+cmd_on() {
+    if [ -f "$ESTADO" ] && [ "$SIMULAR" = 0 ]; then
+        log "ya está activo (borrá $ESTADO si quedó colgado)"
+        echo '{"ok":true,"aviso":"ya-activo"}'
+        return 0
+    fi
+    [ "$SIMULAR" = 1 ] || mkdir -p "$CACHE"
+
+    # 1. Estado previo
+    local tv audio_prev audio_tv
+    tv="$(monitor_tv_json)"
+    audio_prev="$(sink_por_defecto)"
+    audio_tv="$(sink_tv)"
+    if [ "$tv" = null ] || [ -z "$tv" ]; then
+        echo "{\"ok\":false,\"error\":\"no encuentro la salida $SALIDA_TV en hyprctl monitors all\"}"
+        return 1
+    fi
+    local previo
+    previo="$(jq -nc --argjson tv "$tv" --arg a "$audio_prev" '{tv:$tv, audio_por_defecto:$a}')"
+    [ "$SIMULAR" = 1 ] && echo "[simular] estado previo a guardar en $ESTADO: $previo"
+
+    # 2. Audio por defecto → HDMI de la TV
+    if [ -z "$audio_tv" ]; then
+        log "no encontré un sink HDMI (busqué '$AUDIO_TV'); el audio queda como está"
+    elif [ "$audio_tv" = "$audio_prev" ]; then
+        log "el audio por defecto ya es $audio_tv"
+    else
+        hacer wpctl set-default "$(id_de_sink "$audio_tv")"
+    fi
+
+    # 3. Aislar el cursor: TV en una posición lejana, no contigua a ningún otro monitor.
+    #    Si la TV estaba apagada o en espejo, esto mismo la enciende como pantalla aparte.
+    local modo escala
+    modo="$(jq -r '"\(.ancho)x\(.alto)@\(.hz*100|round/100)"' <<<"$tv")"
+    escala="$(jq -r '.escala' <<<"$tv")"
+    if [ "$(jq -r '.desactivado or (.espejo != "none")' <<<"$tv")" = true ]; then
+        modo="preferred"; escala="auto"
+    fi
+    hacer hyprctl eval "$(lua_monitor "$SALIDA_TV" "$modo" "${TV_X}x${TV_Y}" "$escala")"
+
+    # 4. Interfaz y ayudante
+    local pid_i=null pid_a=null
+    if [ -d "$REPO/shell" ] || [ "${GEN_INTERFAZ_CMD+x}" = x ]; then
+        [ -n "$INTERFAZ_CMD" ] && pid_i="$(lanzar interfaz "$INTERFAZ_CMD")"
+    else
+        log "todavía no existe $REPO/shell: no lanzo la interfaz (comando: $INTERFAZ_CMD)"
+    fi
+    if [ -n "$AYUDANTE_CMD" ]; then
+        if [ -f "$REPO/ayudante/mando.py" ] || [ "${GEN_AYUDANTE_CMD+x}" = x ]; then
+            pid_a="$(lanzar ayudante "$AYUDANTE_CMD")"
+        else
+            log "todavía no existe $REPO/ayudante/mando.py: no lanzo el ayudante"
+        fi
+    fi
+
+    # 5. Guardar
+    local todo
+    todo="$(jq -nc --argjson p "$previo" --argjson pi "$pid_i" --argjson pa "$pid_a" \
+        --arg s "$SALIDA_TV" --argjson desde "$(date +%s)" \
+        '{desde:$desde, salida_tv:$s, previo:$p, procesos:{interfaz:$pi, ayudante:$pa}}')"
+    if [ "$SIMULAR" = 1 ]; then
+        echo "[simular] escribiría $ESTADO"
+    else
+        printf '%s\n' "$todo" > "$ESTADO"
+    fi
+    echo '{"ok":true}'
+}
+
+# --- off -----------------------------------------------------------------------
+cmd_off() {
+    if [ ! -f "$ESTADO" ]; then
+        log "no está activo (no hay $ESTADO)"
+        echo '{"ok":true,"aviso":"no-activo"}'
+        return 0
+    fi
+    local g; g="$(cat "$ESTADO")"
+
+    # 1. Cerrar lo lanzado (al grupo de procesos entero: setsid lo hizo líder)
+    local n pid
+    for n in interfaz ayudante; do
+        pid="$(jq -r ".procesos.$n // empty" <<<"$g")"
+        if vivo "$pid"; then
+            hacer kill -TERM -- "-$pid"
+        fi
+    done
+
+    # 2. Audio: volver al sink que estaba (buscado por nombre: los id de PipeWire cambian)
+    local a_prev id_prev
+    a_prev="$(jq -r '.previo.audio_por_defecto // empty' <<<"$g")"
+    if [ -n "$a_prev" ] && [ "$a_prev" != "$(sink_por_defecto)" ]; then
+        id_prev="$(id_de_sink "$a_prev")"
+        if [ -n "$id_prev" ]; then hacer wpctl set-default "$id_prev"
+        else log "el sink previo $a_prev ya no existe; el audio queda como está"; fi
+    fi
+
+    # 3. Monitor de la TV: volver a lo que había
+    local tv s
+    tv="$(jq -c '.previo.tv' <<<"$g")"
+    s="$(jq -r '.nombre' <<<"$tv")"
+    if [ "$(jq -r '.desactivado' <<<"$tv")" = true ]; then
+        hacer hyprctl eval "hl.monitor({ output = \"$s\", disabled = true })"
+    elif [ "$(jq -r '.espejo' <<<"$tv")" != none ]; then
+        # El espejo lo arma la config (Super + P): recargarla lo deja igual que antes.
+        hacer hyprctl reload
+    else
+        hacer hyprctl eval "$(lua_monitor "$s" \
+            "$(jq -r '"\(.ancho)x\(.alto)@\(.hz*100|round/100)"' <<<"$tv")" \
+            "$(jq -r '"\(.x)x\(.y)"' <<<"$tv")" "$(jq -r '.escala' <<<"$tv")")"
+    fi
+
+    if [ "$SIMULAR" = 1 ]; then echo "[simular] borraría $ESTADO"; else rm -f "$ESTADO"; fi
+    echo '{"ok":true}'
+}
+
+case "$ACCION" in
+    estado) cmd_estado ;;
+    on) cmd_on ;;
+    off) cmd_off ;;
+    alternar) if [ -f "$ESTADO" ]; then cmd_off; else cmd_on; fi ;;
+esac
