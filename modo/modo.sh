@@ -83,11 +83,21 @@ tv_exclusiva_on() {
         echo "[simular] hyprctl eval 'GEN_CONSOLA_TV = \"$SALIDA_TV\"' + modo/tv-ventanas.lua"
     else
         hyprctl eval "GEN_CONSOLA_TV = \"$SALIDA_TV\"
-$(cat "$REPO/modo/tv-ventanas.lua")" >/dev/null
+$(cat "$REPO/modo/tv-ventanas.lua")
+hl.config({ cursor = { no_warps = true } })
+GEN_CONSOLA_FIJAR()" >/dev/null
     fi
 }
 tv_exclusiva_off() {
     hacer hyprctl eval 'GEN_CONSOLA_TV = nil'
+    local nw="${2:-false}"; [ "$nw" = true ] || nw=false
+    # Volver al escritorio que tenía la TV (y el foco a donde estaba)
+    local ws="${1:-}"
+    if [ -n "$ws" ] && [ "$ws" != null ] && [ "$ws" != 10 ]; then
+        hacer hyprctl eval "local f = hl.get_active_monitor(); hl.dispatch(hl.dsp.focus({ monitor = \"$SALIDA_TV\" })); hl.dispatch(hl.dsp.focus({ workspace = $ws, on_current_monitor = true })); if f and f.name ~= \"$SALIDA_TV\" then hl.dispatch(hl.dsp.focus({ monitor = f.name })) end"
+    fi
+    # Recién ahora (después de los cambios de foco) vuelve el warp del cursor como estaba
+    hacer hyprctl eval "hl.config({ cursor = { no_warps = $nw } })"
     if [ "$SIMULAR" = 1 ]; then echo "[simular] borraría $ACTIVO"; else rm -f "$ACTIVO"; fi
 }
 
@@ -204,8 +214,11 @@ cmd_on() {
     local perfil_prev
     perfil_prev="$(python3 "$REPO/modo/audio.py" perfil "$AUDIO_TV" 2>/dev/null)"
     local previo
-    previo="$(jq -nc --argjson tv "$tv" --arg a "$audio_prev" --arg p "$perfil_prev" \
-        '{tv:$tv, audio_por_defecto:$a, audio_perfil:$p}')"
+    local ws_prev nw_prev
+    nw_prev="$(hyprctl getoption cursor:no_warps 2>/dev/null | sed -n 's/^bool: //p' | head -1)"
+    ws_prev="$(hyprctl monitors -j | jq -r --arg s "$SALIDA_TV" '.[]|select(.name==$s)|.activeWorkspace.id // empty')"
+    previo="$(jq -nc --argjson tv "$tv" --arg a "$audio_prev" --arg p "$perfil_prev" --arg w "$ws_prev" --arg nw "${nw_prev:-false}" \
+        '{tv:$tv, audio_por_defecto:$a, audio_perfil:$p, tv_escritorio:$w, no_warps:$nw}')"
     [ "$SIMULAR" = 1 ] && echo "[simular] estado previo a guardar en $ESTADO: $previo"
 
     # 2. Audio: NO se cambia la salida por defecto del sistema. La consola tiene su propio
@@ -289,7 +302,7 @@ cmd_off() {
     done
 
     # 3. La TV vuelve a ser del escritorio
-    tv_exclusiva_off
+    tv_exclusiva_off "$(jq -r '.previo.tv_escritorio // empty' <<<"$g")" "$(jq -r '.previo.no_warps // "false"' <<<"$g")"
 
     # 4. Monitor de la TV: volver a lo que había
     local tv s

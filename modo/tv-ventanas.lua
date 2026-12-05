@@ -44,3 +44,40 @@ if not GEN_CONSOLA_GANCHO then
         end
     end)
 end
+
+-- La TV queda clavada en el escritorio de juegos (10) mientras dura el modo: la consola vive ahí
+-- y los juegos se abren ahí a pantalla completa (regla "juegos-escritorio" de hyprland.lua).
+-- Si algo la cambia (Super + número, Super + 0, una ventana nueva), se vuelve al 10 y el foco
+-- vuelve al monitor donde estaba. modo.sh on activa cursor.no_warps, así esos cambios de foco
+-- (y un juego que abre en la TV y toma el foco del mando) no mueven el cursor del escritorio;
+-- modo.sh off restaura el escritorio previo y el valor de no_warps.
+GEN_CONSOLA_ESCRITORIO = GEN_CONSOLA_ESCRITORIO or 10
+
+function GEN_CONSOLA_FIJAR()
+    local tv = GEN_CONSOLA_TV
+    if not tv then return end
+    local foco, ws_tv
+    for _, m in ipairs(hl.get_monitors()) do
+        local ws = m.active_workspace or m.activeWorkspace
+        if m.name == tv then ws_tv = ws and ws.id
+        elseif m.focused then foco = m.name end
+    end
+    if ws_tv == GEN_CONSOLA_ESCRITORIO then return end
+    for _, m in ipairs(hl.get_monitors()) do
+        local ws = m.active_workspace or m.activeWorkspace
+        if m.name ~= tv and ws and ws.id == GEN_CONSOLA_ESCRITORIO then
+            -- el 10 quedó en otro monitor (p. ej. Super + 0): devolverlo a la TV
+            hl.dispatch(hl.dsp.workspace.swap_monitors({ monitor1 = m.name, monitor2 = tv }))
+            if foco then hl.dispatch(hl.dsp.focus({ monitor = foco })) end
+            return
+        end
+    end
+    hl.dispatch(hl.dsp.focus({ monitor = tv }))
+    hl.dispatch(hl.dsp.focus({ workspace = GEN_CONSOLA_ESCRITORIO, on_current_monitor = true }))
+    if foco and foco ~= tv then hl.dispatch(hl.dsp.focus({ monitor = foco })) end
+end
+
+if not GEN_CONSOLA_GANCHO_ESCRITORIO then
+    GEN_CONSOLA_GANCHO_ESCRITORIO = true
+    hl.on("workspace.active", function() GEN_CONSOLA_FIJAR() end)
+end

@@ -36,6 +36,12 @@ Cierra la interfaz y el ayudante (`kill -TERM` al grupo de procesos entero), vue
 
 Después borra `estado.json`. La existencia de ese archivo es lo que define "modo activo".
 
+### TV fija en el escritorio 10, cursor y juegos
+- `on` pone la TV en el **escritorio 10** (el de juegos de `hyprland.lua`, regla `juegos-escritorio`: los juegos abren ahí a pantalla completa) y `tv-ventanas.lua` la devuelve al 10 si algo la cambia (Super + número, Super + 0). `off` vuelve al escritorio que tenía la TV.
+- Mientras dura el modo, `cursor.no_warps = true`: cuando un juego abre en la TV y toma el foco (lo necesita para leer el mando), el cursor del escritorio no salta a la TV. `off` restaura el valor previo.
+- Con algo abierto en la TV la interfaz oculta su capa principal (`visible: false`): sobre el juego no queda ninguna capa de gen-consola salvo el menú Home o el indicador de volumen mientras se usan (verificado con `hyprctl layers` y un juego real).
+- Pendiente: al lanzar, Steam abre sus ventanas («Iniciando…», la ventana principal, el diálogo de shaders de Vulkan) en el escritorio de Tomi y les da el foco. Si un juego queda esperando el diálogo de shaders, desactivar en Steam → Configuración → Descargas el «precacheo de shaders» o permitir el procesamiento en segundo plano.
+
 ### Audio propio de la consola
 `on` **no cambia la salida por defecto**. Crea con `pw-loopback` un sink `gen_consola` («Consola (TV)») que reenvía a la salida HDMI de la Samsung, y lanza `python3 modo/audio.py rutear`, que cada segundo manda a ese sink (`pw-metadata <id> target.object gen_consola`) los streams de procesos con `GEN_CONSOLA=1` (todo lo que lanza `backend/accion.py`: mpv, apps) y de juegos de Steam (`SteamAppId`/`SteamGameId` en el entorno). El volumen de la consola (LT/RT, menú Home, Sistema → Sonido) es el de `gen_consola` (`backend/datos.py sink_tv` lo prefiere); el del escritorio no se toca. `off` cierra ambos.
 
