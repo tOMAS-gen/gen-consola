@@ -145,23 +145,33 @@ Item {
             anchors { top: migas.bottom; topMargin: 1 * Tema.u; left: parent.left; right: parent.right; bottom: parent.bottom }
             clip: true
             interactive: false
-            spacing: 0.5 * Tema.u
+            readonly property real margenFoco: Tema.grosorFoco + Tema.separacionFoco + 1
             model: s.entradas
             currentIndex: s.indice
             highlightFollowsCurrentItem: false
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
             topMargin: Tema.u; bottomMargin: Tema.u; leftMargin: Tema.u; rightMargin: Tema.u
-            delegate: Pildora {
+            delegate: Item {
+                id: celda
                 required property var modelData
                 required property int index
                 width: lista.width - 2 * Tema.u
-                icono: modelData.tipo === "carpeta" ? "folder" : modelData.tipo === "video" ? "video-x-generic" : ""
-                texto: modelData.nombre
-                detalle: modelData.tipo === "carpeta" ? "" : (modelData.tamano / 1048576 >= 1024
-                    ? (modelData.tamano / 1073741824).toFixed(1) + " GB" : (modelData.tamano / 1048576).toFixed(1) + " MB")
-                opacity: enfocado || modelData.tipo === "carpeta" || modelData.tipo === "video" ? 1 : 0.55
-                enfocado: s.activa && !Estado.enLateral && s.zona === "lista" && s.indice === index
-                onActivado: { s.indice = index; s.zona = "lista"; s.manejar("a"); }
+                height: opcion.implicitHeight + 2 * lista.margenFoco
+                z: opcion.enfocado ? 1 : 0
+                Pildora {
+                    id: opcion
+                    y: lista.margenFoco
+                    width: parent.width
+                    readonly property var modelData: celda.modelData
+                    readonly property int index: celda.index
+                    icono: modelData.tipo === "carpeta" ? "folder" : modelData.tipo === "video" ? "video-x-generic" : ""
+                    texto: modelData.nombre
+                    detalle: modelData.tipo === "carpeta" ? "" : (modelData.tamano / 1048576 >= 1024
+                        ? (modelData.tamano / 1073741824).toFixed(1) + " GB" : (modelData.tamano / 1048576).toFixed(1) + " MB")
+                    opacity: enfocado || modelData.tipo === "carpeta" || modelData.tipo === "video" ? 1 : 0.55
+                    enfocado: s.activa && !Estado.enLateral && s.zona === "lista" && s.indice === index
+                    onActivado: { s.indice = index; s.zona = "lista"; s.manejar("a"); }
+                }
             }
         }
     }

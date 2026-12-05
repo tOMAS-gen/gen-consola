@@ -56,24 +56,30 @@ Item {
 
     GridView {
         id: grid
-        x: Tema.margenContenido - margen
-        y: 12 * Tema.u - margen
-        width: parent.width - x - Tema.margenDerecho + margen
+        x: Tema.margenContenido - Tema.separacion / 2
+        y: 12 * Tema.u - Tema.separacion / 2
+        width: cellWidth * s.columnas
         height: parent.height - y - 6 * Tema.u
-        readonly property real margen: 1.6 * Tema.u     // espacio para el contorno y el brillo
-        cellWidth: (width - margen) / s.columnas
-        cellHeight: (cellWidth - Tema.separacion) * 1.5 + Tema.separacion
+        cellWidth: Math.floor((s.width - Tema.margenContenido - Tema.margenDerecho + Tema.separacion) / s.columnas)
+        readonly property real anchoMosaico: cellWidth - Tema.separacion
+        readonly property real altoMosaico: anchoMosaico * 1.5
+        // La celda incluye el espacio que ocupa el contorno al crecer la portada.
+        readonly property real margenVertical: Math.max(Tema.separacion / 2,
+            (Tema.grosorFoco + Tema.separacionFoco) * Tema.escalaFoco
+            + altoMosaico * (Tema.escalaFoco - 1) / 2 + 1)
+        cellHeight: Math.ceil(altoMosaico + 2 * margenVertical)
         model: s.lista
         interactive: false
         clip: true
-        topMargin: margen; leftMargin: margen
         Behavior on contentY { NumberAnimation { duration: Tema.animNormal; easing.type: Easing.OutCubic } }
         delegate: Item {
             required property var modelData
             required property int index
             width: grid.cellWidth; height: grid.cellHeight
+            z: s.indice === index ? 1 : 0
             Mosaico {
-                width: parent.width - Tema.separacion; height: parent.height - Tema.separacion
+                anchors.centerIn: parent
+                width: grid.anchoMosaico; height: grid.altoMosaico
                 item: modelData
                 imagen: modelData.imagen
                 etiqueta: !modelData.imagen
