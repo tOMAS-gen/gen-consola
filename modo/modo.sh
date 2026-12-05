@@ -80,16 +80,17 @@ tv_exclusiva_on() {
         printf '%s\n' "$SALIDA_TV" > "$ACTIVO"
     fi
     if [ "$SIMULAR" = 1 ]; then
-        echo "[simular] hyprctl eval 'GEN_CONSOLA_TV = \"$SALIDA_TV\"' + modo/tv-ventanas.lua"
+        echo "[simular] hyprctl eval 'GEN_CONSOLA_TV = \"$SALIDA_TV\"' + modo/tv-clasificar.lua + modo/tv-ventanas.lua"
     else
         hyprctl eval "GEN_CONSOLA_TV = \"$SALIDA_TV\"
-$(cat "$REPO/modo/tv-ventanas.lua")
+$(cat "$REPO/modo/tv-clasificar.lua" "$REPO/modo/tv-ventanas.lua")
 hl.config({ cursor = { no_warps = true } })
 GEN_CONSOLA_FIJAR()" >/dev/null
     fi
 }
 tv_exclusiva_off() {
-    hacer hyprctl eval 'GEN_CONSOLA_TV = nil'
+    # Devuelve las ventanas de Steam ocultas (special:gen-steam) y duerme los ganchos
+    hacer hyprctl eval 'GEN_CONSOLA_TV = nil; if GEN_CONSOLA_APAGAR then GEN_CONSOLA_APAGAR() end'
     local nw="${2:-false}"; [ "$nw" = true ] || nw=false
     # Volver al escritorio que tenía la TV (y el foco a donde estaba)
     local ws="${1:-}"

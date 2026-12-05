@@ -11,6 +11,7 @@ ShellRoot {
     Ventana { id: ventana }
     MenuHome {}
     IndicadorVolumen {}
+    PunteroMando {}
 
     Binding {
         target: Estado

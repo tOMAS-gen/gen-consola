@@ -25,6 +25,16 @@ Botones: `up down left right a b x y lb rb lt rt l3 r3 start select home back_l 
 - Si el mando se desconecta, el ayudante espera y se reconecta solo (busca en /dev/input/by-id `*-event-joystick`).
 - `--teclado`: modo de prueba que lee teclas de stdin, opcional.
 
+## 1b. Ventanas de la TV → interfaz
+`python3 ayudante/puntero.py` (la interfaz lo lanza con `puente.sh puntero`) escribe una línea JSON por cambio:
+```
+{"ev":"tv","ventanas":1,"titulo":"Iniciando...","clase":"steam"}
+{"ev":"puntero","activo":true,"modo":"teclas|cursor","x":0.5,"y":0.5,"titulo":"...","compatible":true}
+```
+- `tv`: ventanas en el escritorio de la TV (la interfaz se oculta si hay alguna y vuelve a Inicio cuando quedan 0).
+- `puntero`: el mando está manejando una ventana ajena (teclas o cursor por XTest); `x`/`y` = fracción de la TV donde dibujar el mini cursor.
+- Lee el mando por su cuenta (sin `EVIOCGRAB`), así que convive con `mando.py`.
+
 ## 2. Datos (interfaz → backend)
 `python3 backend/datos.py <comando>` imprime **JSON en stdout** y sale con código 0 (o `{"error":"..."}` y código 1).
 - `juegos` → `[{"id":"730","nombre":"Counter-Strike 2","origen":"steam","portada":"/ruta/o/null","heroe":"/ruta/o/null","ultima_vez":1733420000,"horas":42.0}]` ordenado por última vez.
