@@ -1,24 +1,27 @@
 -- gen-consola · Modo Entretenimiento: la TV es solo de la consola.
 --
--- modo.sh on lo carga con `hyprctl eval` después de fijar GEN_CONSOLA_TV = "<salida de la TV>";
--- modo.sh off pone GEN_CONSOLA_TV = nil y el gancho queda dormido (y desaparece con el
--- próximo `hyprctl reload`). No toca la config permanente (~/.config/hypr/hyprland.lua).
+-- modo.sh on lo carga con `hyprctl eval` (después de modo/tv-clasificar.lua y de fijar
+-- GEN_CONSOLA_TV = "<salida de la TV>"); modo.sh off llama a GEN_CONSOLA_APAGAR(), que devuelve
+-- las ventanas de Steam ocultas y duerme los ganchos (desaparecen con el próximo `hyprctl reload`).
+-- No toca la config permanente (~/.config/hypr/hyprland.lua).
 --
--- Regla: toda ventana que abre en la TV mientras el modo está activo se manda (sin robar el
--- foco) al escritorio activo de otro monitor, salvo que la haya lanzado la consola
--- (su proceso tiene GEN_CONSOLA=1 en el entorno: backend/accion.py lo agrega al lanzar)
--- o sea un juego (cs2, gamescope, steam_app_*: los abre Steam, que no hereda la marca).
+-- Cada ventana que abre mientras dura el modo se clasifica con GEN_CONSOLA_CLASIFICAR
+-- (modo/tv-clasificar.lua) y se manda a su lugar:
+--   juego, app de Android, Big Picture → escritorio 10 (la TV), pantalla completa y foco
+--   «Iniciando…», shaders, lanzadores, anticheat → TV, flotante, centrada, con foco y la etiqueta
+--       gen-mando (ayudante/puntero.py la maneja con el mando: teclas o mini cursor)
+--   Steam (ventana principal, amigos, chat) → special:gen-steam, sin foco; vuelve al salir
+--   lanzada por la consola (GEN_CONSOLA=1) → se queda donde la abrió accion.py
+--   cualquier otra que abra en la TV → al escritorio activo del otro monitor, sin foco
+-- Si el título cambia después de abrir (Steam abre sus ventanas sin título y se lo pone
+-- después), se vuelve a clasificar.
 
-local function es_de_la_consola(w)
-    local c = w.class or ""
-    if c == "cs2" or c == "gamescope" or c:match("^steam_app_") then return true end
-    if not w.pid or w.pid <= 0 then return false end
-    local f = io.open("/proc/" .. w.pid .. "/environ", "rb")
-    if not f then return false end
-    local env = f:read("*a") or ""
-    f:close()
-    return ("\0" .. env):find("\0GEN_CONSOLA=1\0", 1, true) ~= nil
-end
+GEN_CONSOLA_ESCRITORIO = GEN_CONSOLA_ESCRITORIO or 10
+GEN_CONSOLA_ESPECIAL = "special:gen-steam"
+GEN_CONSOLA_VISTAS = GEN_CONSOLA_VISTAS or {}     -- dirección → destino asignado
+GEN_CONSOLA_OCULTAS = GEN_CONSOLA_OCULTAS or {}   -- dirección → escritorio al que devolverla
+
+local function dir(w) return "address:" .. w.address end
 
 local function monitor_de(w)
     if w.monitor and w.monitor.name then return w.monitor.name end
@@ -26,24 +29,157 @@ local function monitor_de(w)
     return nil
 end
 
-if not GEN_CONSOLA_GANCHO then
-    GEN_CONSOLA_GANCHO = true
-    hl.on("window.open", function(w)
-        local tv = GEN_CONSOLA_TV
-        if not tv or not w or monitor_de(w) ~= tv or es_de_la_consola(w) then return end
-        -- Destino: el escritorio activo del primer monitor que no sea la TV (el enfocado si hay)
-        local destino
-        for _, m in ipairs(hl.get_monitors()) do
-            if m.name ~= tv then
-                local ws = m.active_workspace or m.activeWorkspace
-                if ws and (not destino or m.focused) then destino = ws.id end
-            end
-        end
-        if destino then
-            hl.dispatch(hl.dsp.window.move({ workspace = destino, window = "address:" .. w.address, silent = true }))
-        end
-    end)
+local function lanzando()
+    return GEN_CONSOLA_LANZANDO ~= nil and os.time() - GEN_CONSOLA_LANZANDO < 120
 end
+
+-- Escritorio activo del otro monitor (el enfocado si hay): a donde van las ventanas del escritorio
+local function escritorio_otro(tv)
+    local destino
+    for _, m in ipairs(hl.get_monitors()) do
+        if m.name ~= tv then
+            local ws = m.active_workspace or m.activeWorkspace
+            if ws and ws.id and ws.id > 0 and (not destino or m.focused) then destino = ws.id end
+        end
+    end
+    return destino
+end
+
+local function a_la_tv(w, completa)
+    local d = dir(w)
+    if not w.workspace or w.workspace.id ~= GEN_CONSOLA_ESCRITORIO then
+        hl.dispatch(hl.dsp.window.move({ workspace = GEN_CONSOLA_ESCRITORIO, window = d, silent = true }))
+    end
+    if completa then
+        hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set", window = d }))
+    end
+    hl.dispatch(hl.dsp.focus({ window = d }))
+end
+
+local function centrar(d)
+    local w = hl.get_window(d)
+    if w and w.floating then hl.dispatch(hl.dsp.window.center({ window = d })) end
+end
+
+local function como_lanzador(w)
+    local d = dir(w)
+    a_la_tv(w, false)
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset", window = d }))
+    hl.dispatch(hl.dsp.window.float({ action = "enable", window = d }))
+    hl.dispatch(hl.dsp.window.tag({ tag = "+gen-mando", window = d }))
+    centrar(d)
+    -- El tamaño final llega un poco después del mapeo: centrar otra vez
+    hl.timer(function() centrar(d) end, { timeout = 400, type = "oneshot" })
+    hl.dispatch(hl.dsp.focus({ window = d }))
+end
+
+local function ocultar_steam(w)
+    local tv = GEN_CONSOLA_TV
+    if not GEN_CONSOLA_OCULTAS[w.address] then
+        local vuelta = w.workspace and w.workspace.id
+        if not vuelta or vuelta <= 0 or vuelta == GEN_CONSOLA_ESCRITORIO or monitor_de(w) == tv then
+            vuelta = escritorio_otro(tv) or 1
+        end
+        GEN_CONSOLA_OCULTAS[w.address] = vuelta
+    end
+    hl.dispatch(hl.dsp.window.move({ workspace = GEN_CONSOLA_ESPECIAL, window = dir(w), silent = true }))
+end
+
+function GEN_CONSOLA_UBICAR(w, destino)
+    local tv = GEN_CONSOLA_TV
+    GEN_CONSOLA_VISTAS[w.address] = destino or "otra"
+    if destino == "android" or destino == "bigpicture" then
+        GEN_CONSOLA_OCULTAS[w.address] = nil
+        a_la_tv(w, true)
+    elseif destino == "juego" then
+        a_la_tv(w, false)   -- pantalla completa la pone la regla juegos-escritorio de hyprland.lua
+    elseif destino == "lanzador" then
+        GEN_CONSOLA_OCULTAS[w.address] = nil
+        como_lanzador(w)
+    elseif destino == "steam" then
+        ocultar_steam(w)
+    elseif destino == nil and monitor_de(w) == tv then
+        local otro = escritorio_otro(tv)
+        if otro then
+            hl.dispatch(hl.dsp.window.move({ workspace = otro, window = dir(w), silent = true }))
+        end
+    end
+end
+
+local function clasificar(w)
+    return GEN_CONSOLA_CLASIFICAR({
+        class = w.class, title = w.title, initial_class = w.initial_class,
+        initial_title = w.initial_title, floating = w.floating,
+    }, GEN_CONSOLA_ENTORNO(w.pid), lanzando())
+end
+
+function GEN_CONSOLA_AL_ABRIR(w)
+    if not GEN_CONSOLA_TV or not w or not w.address then return end
+    GEN_CONSOLA_UBICAR(w, clasificar(w))
+end
+
+-- Cambios de título que sí mueven una ventana ya ubicada (los demás se ignoran: así una ventana
+-- no salta de un lado a otro, y las que Tomi tenía abiertas antes del modo no se tocan)
+local CAMBIOS = {
+    steam = { lanzador = true, bigpicture = true },
+    lanzador = { steam = true, bigpicture = true },
+    juego = { lanzador = true },
+    otra = { lanzador = true, bigpicture = true, steam = true },
+}
+
+function GEN_CONSOLA_AL_TITULO(w)
+    if not GEN_CONSOLA_TV or not w or not w.address then return end
+    local antes = GEN_CONSOLA_VISTAS[w.address]
+    if not antes then return end
+    local ahora = clasificar(w) or "otra"
+    if ahora ~= antes and CAMBIOS[antes] and CAMBIOS[antes][ahora] then
+        GEN_CONSOLA_UBICAR(w, ahora)
+    end
+end
+
+function GEN_CONSOLA_AL_CERRAR(w)
+    if not w or not w.address then return end
+    GEN_CONSOLA_VISTAS[w.address] = nil
+    GEN_CONSOLA_OCULTAS[w.address] = nil
+end
+
+-- Al salir del modo: las ventanas de Steam ocultas vuelven, sin foco, al escritorio de donde salieron
+function GEN_CONSOLA_DEVOLVER()
+    for addr, ws in pairs(GEN_CONSOLA_OCULTAS) do
+        local w = hl.get_window("address:" .. addr)
+        if w and w.workspace and w.workspace.special then
+            hl.dispatch(hl.dsp.window.move({ workspace = ws, window = "address:" .. addr, silent = true }))
+        end
+    end
+    GEN_CONSOLA_OCULTAS = {}
+    GEN_CONSOLA_VISTAS = {}
+end
+
+function GEN_CONSOLA_APAGAR()
+    GEN_CONSOLA_TV = nil
+    GEN_CONSOLA_LANZANDO = nil
+    GEN_CONSOLA_DEVOLVER()
+    if GEN_CONSOLA_REGLA_STEAM then GEN_CONSOLA_REGLA_STEAM:set_enabled(false) end
+end
+
+-- Steam no roba el foco mientras dura el modo (pedidos de activación de sus ventanas)
+GEN_CONSOLA_REGLA_STEAM = hl.window_rule({
+    name = "gen-consola-steam", match = { class = "^(steam|steamwebhelper)$" },
+    suppress_event = "activate activatefocus", enabled = GEN_CONSOLA_TV ~= nil,
+})
+GEN_CONSOLA_REGLA_STEAM:set_enabled(GEN_CONSOLA_TV ~= nil)
+
+-- Ganchos: se registran una sola vez y llaman a las funciones globales de arriba, así volver
+-- a cargar este archivo actualiza el comportamiento sin duplicar ganchos.
+if GEN_CONSOLA_SUBS then
+    for _, s in ipairs(GEN_CONSOLA_SUBS) do pcall(function() s:remove() end) end
+end
+GEN_CONSOLA_SUBS = {
+    hl.on("window.open", function(w) GEN_CONSOLA_AL_ABRIR(w) end),
+    hl.on("window.title", function(w) GEN_CONSOLA_AL_TITULO(w) end),
+    hl.on("window.close", function(w) GEN_CONSOLA_AL_CERRAR(w) end),
+    hl.on("workspace.active", function() GEN_CONSOLA_FIJAR() end),
+}
 
 -- La TV queda clavada en el escritorio de juegos (10) mientras dura el modo: la consola vive ahí
 -- y los juegos se abren ahí a pantalla completa (regla "juegos-escritorio" de hyprland.lua).
@@ -51,8 +187,6 @@ end
 -- vuelve al monitor donde estaba. modo.sh on activa cursor.no_warps, así esos cambios de foco
 -- (y un juego que abre en la TV y toma el foco del mando) no mueven el cursor del escritorio;
 -- modo.sh off restaura el escritorio previo y el valor de no_warps.
-GEN_CONSOLA_ESCRITORIO = GEN_CONSOLA_ESCRITORIO or 10
-
 function GEN_CONSOLA_FIJAR()
     local tv = GEN_CONSOLA_TV
     if not tv then return end
@@ -77,7 +211,3 @@ function GEN_CONSOLA_FIJAR()
     if foco and foco ~= tv then hl.dispatch(hl.dsp.focus({ monitor = foco })) end
 end
 
-if not GEN_CONSOLA_GANCHO_ESCRITORIO then
-    GEN_CONSOLA_GANCHO_ESCRITORIO = true
-    hl.on("workspace.active", function() GEN_CONSOLA_FIJAR() end)
-end
