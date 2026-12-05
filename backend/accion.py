@@ -27,11 +27,18 @@ class ErrorAccion(Exception):
 
 # ---------------------------------------------------------------- lanzar
 def en_tv(cmd, prefs, pantalla_completa=True):
-    """Envuelve un comando para que Hyprland abra su ventana en la TV."""
+    """Envuelve un comando para que Hyprland abra su ventana en la TV.
+    GEN_CONSOLA=1 marca el proceso (y sus hijos) como de la consola: con el modo activo,
+    modo/tv-ventanas.lua deja en la TV solo las ventanas con esa marca."""
     if not shutil.which("hyprctl"):
         return cmd
-    reglas = f"monitor {prefs['salida_tv']}" + ("; fullscreen" if pantalla_completa else "")
-    return ["hyprctl", "dispatch", "exec", f"[{reglas}] {shlex.join(cmd)}"]
+    # Hyprland 0.57+ con config en Lua: 'hyprctl dispatch exec "[reglas] ..."' ya no existe;
+    # se usa hl.exec_cmd(cmd, reglas). El comando va entre corchetes largos de Lua.
+    linea = "env GEN_CONSOLA=1 " + shlex.join(cmd)
+    if "]==]" in linea:
+        raise ErrorAccion("comando con ']==]': no se puede pasar a Hyprland")
+    reglas = f'monitor = "{prefs["salida_tv"]}"' + (", fullscreen = true" if pantalla_completa else "")
+    return ["hyprctl", "eval", f"hl.exec_cmd([==[{linea}]==], {{ {reglas} }})"]
 
 
 def correr(cmds, simular, desacoplar=False):
@@ -152,7 +159,8 @@ def cerrar(prefs, simular):
     v = ventana_en_tv(prefs)
     if not v:
         raise ErrorAccion("no hay nada abierto en la TV")
-    res = correr([["hyprctl", "dispatch", "closewindow", f"address:{v['address']}"]], simular)
+    lua = f"hl.dispatch(hl.dsp.window.close({{ window = 'address:{v['address']}' }}))"
+    res = correr([["hyprctl", "eval", lua]], simular)
     res["ventana"] = {"clase": v.get("class"), "titulo": v.get("title")}
     return res
 
