@@ -142,6 +142,21 @@ lanzar() { # nombre comando...
     echo $!
 }
 
+# Vuelve a poner el perfil "card índice" de la tarjeta de audio de la TV si cambió
+# (mover/encender la TV reconecta el HDMI). Espera hasta 3 s a que aparezca el sink.
+asegurar_perfil() {
+    local guardado="${1:-}" actual i
+    [ -n "$guardado" ] || return 0
+    [ "$SIMULAR" = 1 ] && { hacer wpctl set-profile $guardado; return 0; }
+    for i in 1 2 3 4 5 6; do
+        sleep 0.5
+        actual="$(python3 "$REPO/modo/audio.py" perfil "$AUDIO_TV" 2>/dev/null)"
+        [ "$actual" = "$guardado" ] && return 0
+        [ $i = 2 ] && { log "la tarjeta cambió de perfil; vuelvo a $guardado"; wpctl set-profile $guardado; }
+    done
+    log "no pude volver al perfil de audio $guardado"
+}
+
 # --- estado --------------------------------------------------------------------
 cmd_estado() {
     local guardado='null' activo=false pi='null' pa='null'
@@ -186,18 +201,15 @@ cmd_on() {
         echo "{\"ok\":false,\"error\":\"no encuentro la salida $SALIDA_TV en hyprctl monitors all\"}"
         return 1
     fi
+    local perfil_prev
+    perfil_prev="$(python3 "$REPO/modo/audio.py" perfil "$AUDIO_TV" 2>/dev/null)"
     local previo
-    previo="$(jq -nc --argjson tv "$tv" --arg a "$audio_prev" '{tv:$tv, audio_por_defecto:$a}')"
+    previo="$(jq -nc --argjson tv "$tv" --arg a "$audio_prev" --arg p "$perfil_prev" \
+        '{tv:$tv, audio_por_defecto:$a, audio_perfil:$p}')"
     [ "$SIMULAR" = 1 ] && echo "[simular] estado previo a guardar en $ESTADO: $previo"
 
-    # 2. Audio por defecto → HDMI de la TV
-    if [ -z "$audio_tv" ]; then
-        log "no encontré un sink HDMI (busqué '$AUDIO_TV'); el audio queda como está"
-    elif [ "$audio_tv" = "$audio_prev" ]; then
-        log "el audio por defecto ya es $audio_tv"
-    else
-        hacer wpctl set-default "$(id_de_sink "$audio_tv")"
-    fi
+    # 2. Audio: NO se cambia la salida por defecto del sistema. La consola tiene su propio
+    #    sink virtual (gen_consola, ver paso 5 y modo/audio.py) que reenvía a la TV.
 
     # 3. Aislar el cursor: TV en una posición lejana, no contigua a ningún otro monitor.
     #    Si la TV estaba apagada o en espejo, esto mismo la enciende como pantalla aparte.
@@ -208,6 +220,11 @@ cmd_on() {
         modo="preferred"; escala="auto"
     fi
     hacer hyprctl eval "$(lua_monitor "$SALIDA_TV" "$modo" "${TV_X}x${TV_Y}" "$escala")"
+
+    # 3b. Mover la TV reconecta el HDMI y WirePlumber puede pasar la tarjeta al perfil de
+    #     otro monitor (la tarjeta HDMI tiene un solo perfil activo): volver al que había.
+    asegurar_perfil "$perfil_prev"
+    [ "$SIMULAR" = 1 ] || audio_tv="$(sink_tv)"
 
     # 4. La TV es solo de la consola (barra, notificaciones y ventanas del escritorio, afuera)
     tv_exclusiva_on
@@ -227,11 +244,23 @@ cmd_on() {
         fi
     fi
 
+    # 5b. Audio propio de la consola: sink virtual → TV, y enrutador de streams
+    local pid_au=null pid_ru=null
+    if [ -n "$audio_tv" ] && command -v pw-loopback >/dev/null; then
+        pid_au="$(lanzar audio pw-loopback -n gen_consola \
+            --capture-props="'media.class=Audio/Sink node.name=gen_consola node.description=\"Consola (TV)\"'" \
+            --playback-props="'target.object=$audio_tv node.dont-reconnect=true stream.dont-remix=true'")"
+        pid_ru="$(lanzar ruteo python3 "$REPO/modo/audio.py" rutear)"
+    else
+        log "sin sink de la TV ('$AUDIO_TV') o sin pw-loopback: la consola suena por la salida por defecto"
+    fi
+
     # 6. Guardar
     local todo
     todo="$(jq -nc --argjson p "$previo" --argjson pi "$pid_i" --argjson pa "$pid_a" \
+        --argjson pau "$pid_au" --argjson pru "$pid_ru" \
         --arg s "$SALIDA_TV" --argjson desde "$(date +%s)" \
-        '{desde:$desde, salida_tv:$s, previo:$p, procesos:{interfaz:$pi, ayudante:$pa}}')"
+        '{desde:$desde, salida_tv:$s, previo:$p, procesos:{interfaz:$pi, ayudante:$pa, audio:$pau, ruteo:$pru}}')"
     if [ "$SIMULAR" = 1 ]; then
         echo "[simular] escribiría $ESTADO"
     else
@@ -252,21 +281,12 @@ cmd_off() {
 
     # 1. Cerrar lo lanzado (al grupo de procesos entero: setsid lo hizo líder)
     local n pid
-    for n in interfaz ayudante; do
+    for n in interfaz ayudante ruteo audio; do
         pid="$(jq -r ".procesos.$n // empty" <<<"$g")"
         if vivo "$pid"; then
             hacer kill -TERM -- "-$pid"
         fi
     done
-
-    # 2. Audio: volver al sink que estaba (buscado por nombre: los id de PipeWire cambian)
-    local a_prev id_prev
-    a_prev="$(jq -r '.previo.audio_por_defecto // empty' <<<"$g")"
-    if [ -n "$a_prev" ] && [ "$a_prev" != "$(sink_por_defecto)" ]; then
-        id_prev="$(id_de_sink "$a_prev")"
-        if [ -n "$id_prev" ]; then hacer wpctl set-default "$id_prev"
-        else log "el sink previo $a_prev ya no existe; el audio queda como está"; fi
-    fi
 
     # 3. La TV vuelve a ser del escritorio
     tv_exclusiva_off
@@ -284,6 +304,16 @@ cmd_off() {
         hacer hyprctl eval "$(lua_monitor "$s" \
             "$(jq -r '"\(.ancho)x\(.alto)@\(.hz*100|round/100)"' <<<"$tv")" \
             "$(jq -r '"\(.x)x\(.y)"' <<<"$tv")" "$(jq -r '.escala' <<<"$tv")")"
+    fi
+
+    # 5. Audio: perfil de la tarjeta y sink por defecto como estaban (buscado por nombre: los id de PipeWire cambian)
+    local a_prev id_prev
+    asegurar_perfil "$(jq -r '.previo.audio_perfil // empty' <<<"$g")"
+    a_prev="$(jq -r '.previo.audio_por_defecto // empty' <<<"$g")"
+    if [ -n "$a_prev" ] && [ "$a_prev" != "$(sink_por_defecto)" ]; then
+        id_prev="$(id_de_sink "$a_prev")"
+        if [ -n "$id_prev" ]; then hacer wpctl set-default "$id_prev"
+        else log "el sink previo $a_prev ya no existe; el audio queda como está"; fi
     fi
 
     if [ "$SIMULAR" = 1 ]; then echo "[simular] borraría $ESTADO"; else rm -f "$ESTADO"; fi

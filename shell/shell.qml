@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "componentes"
 
 // gen-consola · Modo Entretenimiento (interfaz). Se ejecuta aparte de la barra:
 //   qs -p <repo>/shell
@@ -9,6 +10,7 @@ import Quickshell.Io
 ShellRoot {
     Ventana {}
     MenuHome {}
+    IndicadorVolumen {}
 
     Connections {
         target: Quickshell

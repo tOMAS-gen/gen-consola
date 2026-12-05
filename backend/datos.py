@@ -387,6 +387,12 @@ def sink_tv(prefs):
         objetos = json.loads(crudo) if crudo else []
     except ValueError:
         objetos = []
+    # Con el modo activo la consola tiene su propio sink (modo/audio.py): su volumen es el de la
+    # consola y no toca el del resto del sistema.
+    for o in objetos:
+        props = (o.get("info") or {}).get("props") or {}
+        if props.get("media.class") == "Audio/Sink" and props.get("node.name") == "gen_consola":
+            return o["id"], props.get("node.description") or "Consola (TV)"
     patron = prefs.get("audio_tv", "hdmi").lower()
     for o in objetos:
         props = (o.get("info") or {}).get("props") or {}

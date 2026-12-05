@@ -80,7 +80,6 @@ Singleton {
         // LT / RT: volumen, en cualquier pantalla de la consola (con un juego abierto los usa el juego).
         if ((accion === "lt" || accion === "rt") && (!oculta || menuHome)) {
             cambiarVolumen(accion === "lt" ? -0.05 : 0.05);
-            if (!menuHome) avisar("Volumen " + Math.round(((sistema.audio || {}).volumen || 0) * 100) + " %");
             return;
         }
         if (menuHome) { entradaMenu(accion); return; }
@@ -270,16 +269,19 @@ Singleton {
         if (!enCurso) { avisar("No hay nada abierto"); return; }
         accion(["cerrar"], () => { enCurso = null; oculta = false; });
     }
+    signal volumenCambiado()                 // lo muestra componentes/IndicadorVolumen.qml
     function cambiarVolumen(delta) {
         const a = sistema.audio || {};
         const v = Math.max(0, Math.min(1, (a.volumen || 0) + delta));
         sistema = Object.assign({}, sistema, { audio: Object.assign({}, a, { volumen: v }) });
         accion(["volumen", (delta >= 0 ? "+" : "-") + Math.abs(delta).toFixed(2)]);
+        volumenCambiado();
     }
     function alternarSilencio() {
         const a = sistema.audio || {};
         sistema = Object.assign({}, sistema, { audio: Object.assign({}, a, { silencio: !a.silencio }) });
         accion(["silencio"]);
+        volumenCambiado();
     }
     function aplicarPantalla(modo) {
         accion(["pantalla", modo], d => avisar((d.simulado ? "Simulado: " : "Aplicado: ") + modo));
