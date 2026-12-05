@@ -9,6 +9,7 @@ Item {
     property string texto: ""
     property string detalle: ""            // texto a la derecha (opcional)
     property bool enfocado: false
+    property int lineas: 1
     property bool conFondo: false
     property bool seleccionado: false      // elegido pero sin foco (p. ej. categoría abierta)
     property real radio: Tema.radioChico
@@ -41,6 +42,8 @@ Item {
             id: rotulo
             width: Math.max(0, fila.width - (p.icono === "" ? 0 : 2.6 * Tema.u))
             text: p.texto
+            maximumLineCount: p.lineas
+            wrapMode: p.lineas > 1 ? Text.Wrap : Text.NoWrap
             tam: 1.6
             font.weight: p.enfocado ? Font.Bold : Font.Normal
             anchors.verticalCenter: parent.verticalCenter

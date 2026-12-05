@@ -1,0 +1,7 @@
+[
+ {"id": 30, "type": "PipeWire:Interface:Metadata", "props": {"metadata.name": "default"},
+  "metadata": [{"subject": 0, "key": "default.audio.sink", "type": "Spa:String:JSON", "value": {"name": "alsa_output.hdmi"}}]},
+ {"id": 89, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Sink", "node.name": "alsa_output.hdmi", "node.description": "HDMI [SAMSUNG]"}}},
+ {"id": 72, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Sink", "node.name": "alsa_output.usb", "node.description": "Auriculares USB"}}},
+ {"id": 50, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source", "node.name": "mic"}}}
+]

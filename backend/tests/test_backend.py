@@ -24,8 +24,22 @@ import comun  # noqa: E402
 import datos  # noqa: E402
 
 
+# Salida simulada de Waydroid: los tests la cambian (None = la sesión no responde).
+WAYDROID = {"lista": None, "estado": "Session:\tRUNNING\n"}
+
+
+def lista_waydroid(*apps):
+    return "".join(f"Name: {n}\npackageName: {p}\ncategories:\n\tandroid.intent.category.LAUNCHER\n"
+                   for n, p in apps)
+
+
 def falso_ejecutar(cmd, timeout=5):
     """Reemplaza comandos del sistema por las fixtures."""
+    if cmd == ["waydroid", "app", "list"]:
+        v = WAYDROID["lista"]
+        return v() if callable(v) else v
+    if cmd == ["waydroid", "status"]:
+        return WAYDROID["estado"]
     if cmd[:3] == ["hyprctl", "-j", "monitors"]:
         return (FIX / "monitors.json").read_text()
     if cmd[:3] == ["hyprctl", "-j", "clients"]:
@@ -88,6 +102,8 @@ class Base(unittest.TestCase):
                         mock.patch.object(accion, "ejecutar", falso_ejecutar)]
         for p in self.parches:
             p.start()
+        WAYDROID["lista"] = None
+        WAYDROID["estado"] = "Session:\tRUNNING\n"
 
     def tearDown(self):
         for p in self.parches:
@@ -148,11 +164,36 @@ class TestApps(Base):
         self.assertEqual(a[2]["nombre"], "Prueba ES")
         self.assertIsNone(a[2]["icono"])
 
-    def test_con_waydroid(self):
+    def test_con_waydroid_solo_instaladas_y_sin_sistema(self):
+        WAYDROID["lista"] = lista_waydroid(("Settings", "com.android.settings"),
+                                           ("Browser", "org.lineageos.jelly"),
+                                           ("F-Droid", "org.fdroid.fdroid"))
         with mock.patch.object(datos, "waydroid_instalado", return_value=True):
             a = datos.apps()
         self.assertNotIn({"aviso": "waydroid-no-instalado"}, a)
-        self.assertEqual(a[-1]["origen"], "android")
+        android = [x for x in a if x.get("origen") == "android"]
+        # com.netflix está curada pero NO instalada: no aparece. Las de sistema tampoco.
+        self.assertEqual([(x["id"], x["nombre"]) for x in android], [("org.fdroid.fdroid", "F-Droid")])
+
+    def test_curada_instalada_usa_nombre_de_config(self):
+        WAYDROID["lista"] = lista_waydroid(("Netflix", "com.netflix"))
+        with mock.patch.object(datos, "waydroid_instalado", return_value=True):
+            a = datos.apps()
+        self.assertEqual([x["id"] for x in a if x.get("origen") == "android"], ["com.netflix"])
+
+    def test_waydroid_detenido_usa_ultima_lista(self):
+        WAYDROID["lista"] = lista_waydroid(("F-Droid", "org.fdroid.fdroid"))
+        with mock.patch.object(datos, "waydroid_instalado", return_value=True):
+            datos.apps()                     # guarda la lista
+            WAYDROID["lista"] = None         # la sesión se detuvo
+            a = datos.apps()
+        self.assertEqual([x["id"] for x in a if x.get("origen") == "android"], ["org.fdroid.fdroid"])
+
+    def test_waydroid_detenido_sin_cache(self):
+        with mock.patch.object(datos, "waydroid_instalado", return_value=True):
+            a = datos.apps()
+        self.assertEqual(a[0], {"aviso": "waydroid-detenido"})
+        self.assertFalse([x for x in a if x.get("origen") == "android"])
 
 
 class TestArchivos(Base):
@@ -164,14 +205,15 @@ class TestArchivos(Base):
         (c / "tema.flac").write_bytes(b"")
         (c / "foto.jpg").write_bytes(b"")
         (c / "doc.pdf").write_bytes(b"")
+        (c / "app.APK").write_bytes(b"")
         (c / ".oculto").write_bytes(b"")
         r = datos.archivos(str(c))
         self.assertEqual(r["carpeta"], str(c))
         self.assertEqual(r["padre"], str(self.tmp))
         self.assertEqual([(i["nombre"], i["tipo"]) for i in r["items"]], [
-            ("Acarpeta", "carpeta"), ("zcarpeta", "carpeta"), ("doc.pdf", "otro"),
+            ("Acarpeta", "carpeta"), ("zcarpeta", "carpeta"), ("app.APK", "apk"), ("doc.pdf", "otro"),
             ("foto.jpg", "imagen"), ("peli.MKV", "video"), ("tema.flac", "audio")])
-        self.assertEqual(r["items"][4]["tamano"], 3)
+        self.assertEqual(r["items"][5]["tamano"], 3)
 
     def test_raiz_y_error(self):
         self.assertIsNone(datos.archivos("/")["padre"])
@@ -215,8 +257,10 @@ class TestAcciones(Base):
         self.assertEqual(codigo, 0)
         cmd = r["comandos"][0]
         if cmd[0] == "hyprctl":
-            self.assertIn("[monitor HDMI-A-1; fullscreen]", cmd[3])
-            self.assertIn("youtube.com", cmd[3])
+            self.assertEqual(cmd[1], "eval")
+            self.assertTrue(cmd[2].startswith("hl.exec_cmd([==[env GEN_CONSOLA=1 "))
+            self.assertIn('{ monitor = "HDMI-A-1", fullscreen = true }', cmd[2])
+            self.assertIn("youtube.com", cmd[2])
 
     def test_app_no_curada(self):
         codigo, r = self.correr("--simular", "abrir", "app", "desktop", "firefox")
@@ -239,7 +283,7 @@ class TestAcciones(Base):
 
     def test_cerrar_ventana_de_la_tv(self):
         codigo, r = self.correr("--simular", "cerrar")
-        self.assertEqual(r["comandos"], [["hyprctl", "dispatch", "closewindow", "address:0xbbb"]])
+        self.assertEqual(r["comandos"], [["hyprctl", "eval", "hl.dispatch(hl.dsp.window.close({ window = 'address:0xbbb' }))"]])
         self.assertEqual(r["ventana"]["clase"], "mpv")
 
     def test_volumen(self):
@@ -286,3 +330,107 @@ class TestAcciones(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestInstalarApk(Base):
+    def setUp(self):
+        super().setUp()
+        self.apk = self.tmp / "app.apk"
+        self.apk.write_bytes(b"PK")
+        self.wd = mock.patch.object(datos, "waydroid_instalado", return_value=True)
+        self.wd.start()
+        self.sleep = mock.patch.object(accion.time, "sleep")
+        self.sleep.start()
+
+    def tearDown(self):
+        self.sleep.stop()
+        self.wd.stop()
+        super().tearDown()
+
+    def correr(self, *args):
+        f = io.StringIO()
+        with redirect_stdout(f), self.assertRaises(SystemExit) as cm:
+            accion.main(list(args))
+        return cm.exception.code, json.loads(f.getvalue())
+
+    def test_simular(self):
+        with mock.patch("subprocess.run") as run, mock.patch("subprocess.Popen") as popen:
+            codigo, r = self.correr("--simular", "instalar", "apk", str(self.apk))
+            run.assert_not_called()
+            popen.assert_not_called()
+        self.assertEqual(codigo, 0)
+        self.assertEqual(r["comandos"], [["waydroid", "app", "install", str(self.apk)]])
+
+    def test_simular_con_sesion_detenida(self):
+        WAYDROID["estado"] = "Session:\tSTOPPED\n"
+        codigo, r = self.correr("--simular", "instalar", "apk", str(self.apk))
+        self.assertEqual(r["comandos"][0], ["waydroid", "session", "start"])
+
+    def test_detecta_paquete_nuevo(self):
+        llamadas = {"n": 0}
+
+        def lista():
+            llamadas["n"] += 1
+            base = [("Settings", "com.android.settings")]
+            # recién aparece en la tercera consulta (después de instalar)
+            return lista_waydroid(*(base + ([("F-Droid", "org.fdroid.fdroid")] if llamadas["n"] >= 3 else [])))
+        WAYDROID["lista"] = lista
+        ok = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch("subprocess.run", return_value=ok) as run:
+            codigo, r = self.correr("instalar", "apk", str(self.apk))
+        self.assertEqual(codigo, 0, r)
+        self.assertEqual(r, {"ok": True, "paquete": "org.fdroid.fdroid", "nombre": "F-Droid"})
+        run.assert_called_once()
+        self.assertEqual(run.call_args[0][0], ["waydroid", "app", "install", str(self.apk)])
+
+    def test_arranca_la_sesion_si_no_corre(self):
+        WAYDROID["estado"] = "Session:\tSTOPPED\n"
+        estado = {"arrancada": False}
+
+        def lista():
+            return lista_waydroid(("F-Droid", "org.fdroid.fdroid")) if estado["arrancada"] else None
+
+        def popen(cmd, **kw):
+            self.assertEqual(cmd, ["waydroid", "session", "start"])
+            estado["arrancada"] = True
+            return mock.Mock()
+        WAYDROID["lista"] = lista
+        ok = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch("subprocess.Popen", side_effect=popen), \
+                mock.patch("subprocess.run", return_value=ok), \
+                mock.patch.object(accion, "ESPERA_PAQUETE", 0):
+            codigo, r = self.correr("instalar", "apk", str(self.apk))
+        self.assertTrue(estado["arrancada"])
+        # ya estaba instalada: no hay paquete nuevo
+        self.assertEqual(r, {"ok": True, "paquete": None, "aviso": "sin-paquete-nuevo"})
+
+    def test_sesion_que_no_responde(self):
+        WAYDROID["estado"] = "Session:\tSTOPPED\n"
+        with mock.patch("subprocess.Popen"), mock.patch.object(accion, "ESPERA_SESION", 0):
+            codigo, r = self.correr("instalar", "apk", str(self.apk))
+        self.assertEqual(codigo, 1)
+        self.assertIn("no respondió", r["error"])
+
+    def test_error_de_instalacion(self):
+        WAYDROID["lista"] = lista_waydroid(("Settings", "com.android.settings"))
+        mal = subprocess.CompletedProcess([], 0, "", "Failed to install: INSTALL_FAILED_INVALID_APK")
+        with mock.patch("subprocess.run", return_value=mal):
+            codigo, r = self.correr("instalar", "apk", str(self.apk))
+        self.assertEqual(codigo, 1)
+        self.assertIn("INSTALL_FAILED_INVALID_APK", r["error"])
+
+    def test_no_es_apk_o_no_existe(self):
+        pdf = self.tmp / "doc.pdf"
+        pdf.write_bytes(b"")
+        self.assertIn("no es un APK", self.correr("instalar", "apk", str(pdf))[1]["error"])
+        self.assertIn("no existe", self.correr("instalar", "apk", str(self.tmp / "x.apk"))[1]["error"])
+
+    def test_sin_waydroid(self):
+        with mock.patch.object(datos, "waydroid_instalado", return_value=False):
+            codigo, r = self.correr("instalar", "apk", str(self.apk))
+        self.assertEqual(r, {"ok": False, "error": "waydroid-no-instalado"})
+
+    def test_abrir_android_instalada_no_curada(self):
+        codigo, r = self.correr("--simular", "abrir", "app", "android", "org.fdroid.fdroid")
+        self.assertEqual(codigo, 0, r)
+        self.assertIn("org.fdroid.fdroid", r["comandos"][0][-1])

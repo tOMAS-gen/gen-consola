@@ -14,7 +14,7 @@ Item {
     readonly property var androidApps: Estado.appsAndroid
     readonly property var filas: [programas, androidApps]
     readonly property var enfocado: (filas[fila] || [])[indices[fila]] || null
-    readonly property var pistas: [["A", "Abrir"], ["B", "Atrás"], ["⌂", "Menú"]]
+    readonly property var pistas: [["A", "Abrir"], ["B", "Atrás"], ["LB RB", "Sección"], ["⌂", "Menú"]]
 
     function mover(d) {
         const n = Math.max(1, filas[fila].length);

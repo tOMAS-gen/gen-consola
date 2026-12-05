@@ -20,8 +20,8 @@ Item {
 
     readonly property var carpetas: Estado.carpetas
     readonly property var pistas: zona === "lista"
-        ? [["A", "Abrir"], ["B", ruta !== raiz ? "Subir" : "Carpetas"], ["⌂", "Menú"]]
-        : [["A", "Abrir"], ["B", "Atrás"], ["⌂", "Menú"]]
+        ? [["A", (entradas[indice] || {}).tipo === "apk" ? "Instalar" : "Abrir"], ["B", ruta !== raiz ? "Subir" : "Carpetas"], ["LB RB", "Sección"], ["⌂", "Menú"]]
+        : [["A", "Abrir"], ["B", "Atrás"], ["LB RB", "Sección"], ["⌂", "Menú"]]
 
     function abrirCarpeta(r) {
         ruta = Estado.expandir(r);
@@ -72,7 +72,8 @@ Item {
             if (!e) return true;
             if (e.tipo === "carpeta") abrirCarpeta(e.ruta);
             else if (e.tipo === "video") Estado.lanzar(Estado.normalizar({ tipo: "archivo", ruta: e.ruta, nombre: e.nombre }));
-            else Estado.avisar("Por ahora solo se abren videos");
+            else if (e.tipo === "apk") Estado.pedirInstalarApk(e.ruta, e.nombre);
+            else Estado.avisar("Por ahora solo se abren videos y se instalan APK");
             return true;
         }
         return false;
@@ -158,19 +159,19 @@ Item {
                 width: lista.width - 2 * Tema.u
                 height: opcion.implicitHeight + 2 * lista.margenFoco
                 z: opcion.enfocado ? 1 : 0
+
                 Pildora {
                     id: opcion
                     y: lista.margenFoco
                     width: parent.width
-                    readonly property var modelData: celda.modelData
-                    readonly property int index: celda.index
-                    icono: modelData.tipo === "carpeta" ? "folder" : modelData.tipo === "video" ? "video-x-generic" : ""
-                    texto: modelData.nombre
-                    detalle: modelData.tipo === "carpeta" ? "" : (modelData.tamano / 1048576 >= 1024
-                        ? (modelData.tamano / 1073741824).toFixed(1) + " GB" : (modelData.tamano / 1048576).toFixed(1) + " MB")
-                    opacity: enfocado || modelData.tipo === "carpeta" || modelData.tipo === "video" ? 1 : 0.55
-                    enfocado: s.activa && !Estado.enLateral && s.zona === "lista" && s.indice === index
-                    onActivado: { s.indice = index; s.zona = "lista"; s.manejar("a"); }
+                    readonly property var entrada: celda.modelData
+                    icono: ({ carpeta: "folder", video: "video-x-generic", apk: "package-x-generic" })[entrada.tipo] || ""
+                    texto: entrada.nombre
+                    detalle: entrada.tipo === "carpeta" ? "" : (entrada.tamano / 1048576 >= 1024
+                        ? (entrada.tamano / 1073741824).toFixed(1) + " GB" : (entrada.tamano / 1048576).toFixed(1) + " MB")
+                    opacity: enfocado || ["carpeta", "video", "apk"].includes(entrada.tipo) ? 1 : 0.55
+                    enfocado: s.activa && !Estado.enLateral && s.zona === "lista" && s.indice === celda.index
+                    onActivado: { s.indice = celda.index; s.zona = "lista"; s.manejar("a"); }
                 }
             }
         }

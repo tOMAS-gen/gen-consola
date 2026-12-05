@@ -1,0 +1,9 @@
+{"wifi_disponible": true, "wifi_habilitado": true, "wifi_estado": "connected",
+ "cable": {"conectado": false, "dispositivo": "enp5s0", "nombre": null},
+ "activa": {"tipo": "wifi", "nombre": "Casa", "dispositivo": "wlp6s0"},
+ "redes": [
+  {"ssid": "Casa", "senal": 82, "segura": true, "seguridad": "WPA2", "activa": true, "conocida": true},
+  {"ssid": "Casa_5G", "senal": 64, "segura": true, "seguridad": "WPA2 WPA3", "activa": false, "conocida": true},
+  {"ssid": "Vecino", "senal": 41, "segura": true, "seguridad": "WPA2", "activa": false, "conocida": false},
+  {"ssid": "Bar de la esquina", "senal": 27, "segura": false, "seguridad": "", "activa": false, "conocida": false}
+ ]}

@@ -1,0 +1,4 @@
+enp5s0:ethernet:connected:Conexión cableada 1
+docker0:bridge:connected (externally):docker0
+wlp6s0:wifi:connected:Casa
+veth1:ethernet:unmanaged:

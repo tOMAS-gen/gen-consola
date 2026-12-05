@@ -22,15 +22,27 @@ qs -p shell ipc call consola recargar          # volver a pedir los datos al bac
 
 ## Controles
 
-| Mando | Teclado | Qué hace |
+| Mando | Teclado | En toda la consola |
 |---|---|---|
 | Cruceta / stick izq. | Flechas | Mover el foco (en el borde izquierdo entra a la barra lateral) |
 | A | Enter / Espacio | Abrir / elegir |
-| B | Esc / Retroceso | Atrás (en Archivos sube de carpeta) |
-| LB / RB | Q / E, RePág / AvPág | Sección anterior / siguiente |
-| Y | Y | Opciones (pendiente) |
+| B | Esc / Retroceso | Atrás (en Archivos sube de carpeta; en una sección vuelve a Inicio) |
+| LB / RB | Q / E, RePág / AvPág | Sección anterior / siguiente (da la vuelta) |
+| LT / RT | — | Bajar / subir el volumen 5 % (muestra el aviso). Con un juego abierto no hacen nada: los usa el juego |
 | Home | F1 / Inicio | Abre o cierra el menú Home, **también con un juego abierto** |
-| Start | Menú | Abre el menú Home |
+| Start | Menú | Abre el menú Home (dentro del menú, lo cierra) |
+| Select + Start + L3 | Super + F12 | Prender / apagar el Modo Entretenimiento (`modo/combo.py`) |
+
+Botones que dependen de la pantalla:
+
+| Pantalla | X | Y |
+|---|---|---|
+| Inicio, Juegos | — | Opciones del enfocado (por ahora solo avisa «pendiente») |
+| Sistema → Red | Olvidar la red guardada enfocada | — |
+| Teclado en pantalla | Borrar | Mayúsculas (Start = listo, B = cancelar) |
+| Menú Home | — (◀▶ en Volumen cambia el volumen, A lo silencia) | — |
+
+Select solo se usa en la combinación de salida; R3, L3 y los traseros no tienen acción.
 
 El teclado solo funciona cuando la ventana tiene el foco (en modo normal lo toma en exclusiva; en
 `CONSOLA_PRUEBA=1` no, para no quitarle el teclado al escritorio).
@@ -41,6 +53,7 @@ El teclado solo funciona cuando la ventana tiene el foco (en modo normal lo toma
 shell/
   shell.qml          ShellRoot: ventana principal + menú Home + IPC «consola»
   Tema.qml           ★ singleton con TODA la paleta, tipografía, medidas y duraciones
+  Textos.qml         ★ textos traducibles (es/en) — Textos.t("clave"); idioma en config/idioma.json
   Estado.qml         singleton: datos, navegación global, mando y acciones
   Ventana.qml        ventana a pantalla completa: fondo, barra lateral, secciones, pistas
   MenuHome.qml       menú del botón Home (ventana aparte en capa Overlay, encima de juegos)
@@ -54,6 +67,7 @@ shell/
     BarraLateral.qml   iconos de sección + mando + reloj
     PistasBotones.qml  «Ⓐ Abrir  Ⓑ Atrás  ⌂ Menú»
     MensajeVacio.qml   tarjeta de estado vacío / dependencia faltante
+    TecladoPantalla.qml teclado en pantalla para el mando (A escribe, X borra, Y mayús., Start listo, B cancela)
     TituloSeccion.qml, Texto.qml, Icono.qml, Reloj.qml, Aviso.qml (toast), Consulta.qml (Process→JSON)
   secciones/         Inicio (Forja), Juegos, Aplicaciones, Archivos, Sistema
   iconos/            íconos simbólicos de Adwaita en blanco (se tiñen con Icono.color)
@@ -75,6 +89,7 @@ Todo pasa por `shell/puente.sh`; la interfaz no llama a nada más:
 | Interfaz | Puente | Real | Si no existe |
 |---|---|---|---|
 | Datos (`Consulta`) | `puente.sh datos <cmd>` | `backend/datos.py` | `shell/simulado/<cmd>.json` |
+| Sistema (red, idioma, Android, energía…) | `puente.sh sistema <cmd>` | `backend/sistema.py` (+`--simular` con `CONSOLA_PRUEBA=1`) | `shell/simulado/sistema-<cmd>.json` |
 | Acciones (`Estado.accion`) | `puente.sh accion …` | `backend/accion.py` (+`--simular` con `CONSOLA_PRUEBA=1`) | `{"ok":true,"simulado":true}` |
 | Mando (Process en `Estado`) | `puente.sh mando` | `ayudante/mando.py` (líneas JSON, contrato 1) | nada: queda el teclado |
 | Salir del modo | — | `modo/modo.sh off` | — |
@@ -88,21 +103,30 @@ Todo pasa por `shell/puente.sh`; la interfaz no llama a nada más:
 
 ## Pantallas
 
-Capturas en `docs/capturas/` (tomadas con `grim -o HDMI-A-1 -s 0.5`, backend real, `CONSOLA_PRUEBA=1`).
+Las capturas de `docs/capturas/` están a 2560 × 1440. Se tomaron con `CONSOLA_PRUEBA=1`
+en el monitor secundario. Las vistas de red, teclado, idioma, energía, Android (21) y Acerca de
+usan datos de ejemplo. El flujo de APK usa un archivo de prueba y simula la instalación.
 
 - **Inicio**: grande = último juego («Continuar», imagen héroe de Steam); 6 chicos = recientes
   (completados con juegos/programas) + «Mis juegos» + «Sistema»; fila «Fijados» (`datos fijados`,
   completados con las portadas del catálogo). Un fijado de carpeta abre Archivos en esa carpeta.
 - **Juegos**: grilla de portadas 600×900, 7 columnas, se desplaza sola; detalle del enfocado arriba.
 - **Aplicaciones**: fila «Programas» (escritorio/web) y fila «Android»; sin Waydroid muestra el aviso.
-- **Archivos**: carpetas de video a la izquierda, contenido a la derecha; A abre videos (mpv vía backend).
-- **Sistema**: Pantalla (resolución/frecuencia, solo se aplica con «Aplicar»), Sonido (volumen ‹›,
-  silencio), Mando, Android, Volver al escritorio.
+- **Archivos**: carpetas de video a la izquierda, contenido a la derecha; A abre videos (mpv vía backend)
+  o, sobre un `.apk`, abre el diálogo «¿Instalar…?» (`componentes/Dialogo.qml`): A Instalar / B Cancelar →
+  progreso → «Instalada» (A la abre) o el error. Al terminar se refresca Aplicaciones.
+  `CONSOLA_CARPETAS="~/a:~/b"` reemplaza las carpetas para probar.
+- **Sistema**: Red (cable/Wi-Fi, redes cercanas; A conecta —pide la contraseña con el teclado en
+  pantalla—, X olvida una red guardada), Pantalla (resolución/frecuencia, solo con «Aplicar»), Sonido
+  (volumen, silencio, elegir salida), Mando (estado y batería), Android (sesión Waydroid, iniciar/detener,
+  interfaz completa, apps instaladas), Idioma (consola es/en al instante; Android con «Aplicar»),
+  Energía (suspender/reiniciar/apagar/volver al escritorio, siempre con confirmación) y Acerca de
+  (versión, CPU/GPU/RAM y temperatura, se refresca cada 3 s). Capturas 16–22.
 - **Menú Home**: en curso, volumen, volver al inicio, cerrar juego, sistema, salir del modo.
 
 ## Pendiente
 - «Opciones» (Y): fijar/desfijar, ocultar juego — hoy solo muestra un aviso.
-- Red y Energía del boceto de Sistema (no están en el contrato `datos sistema`).
+- Traducir al inglés el resto de las secciones (hoy `Textos` cubre Sistema y el teclado).
 - Escala de la interfaz y HDR en Sistema.
 - Imágenes de apps web/Android: hoy usan degradado + ícono (o el ícono del backend si viene).
 - Sonido de navegación y vibración del mando.

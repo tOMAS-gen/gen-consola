@@ -6,7 +6,12 @@
 # on:     guarda el estado previo en ~/.cache/gen-consola/estado.json, manda el audio
 #         por defecto a la salida HDMI de la TV, aísla el cursor de la TV (la aleja del
 #         monitor principal para que no sean contiguos), lanza la interfaz y el ayudante.
-# off:    revierte exactamente lo guardado y cierra lo que lanzó.
+#         Además marca la TV como "solo de la consola": crea ~/.cache/gen-consola/activo
+#         (con la salida de la TV adentro; la barra de ~/.config/quickshell lo observa para
+#         no mostrar nada en la TV) y activa modo/tv-ventanas.lua en Hyprland (las ventanas
+#         que no lanzó la consola se van al otro monitor).
+# off:    revierte exactamente lo guardado y cierra lo que lanzó (borra el archivo activo
+#         y duerme el gancho de Hyprland).
 # estado: imprime JSON.
 # alternar: on si está apagado, off si está encendido (lo usa modo/combo.py).
 # --simular: imprime lo que haría (con "[simular]") sin tocar nada ni escribir el estado.
@@ -15,8 +20,8 @@
 #   GEN_SALIDA_TV       salida de la TV (por defecto: config/preferencias.json o HDMI-A-1)
 #   GEN_AUDIO_TV        texto a buscar en el nombre/descripción del sink HDMI (por defecto SAMSUNG)
 #   GEN_INTERFAZ_CMD    comando de la interfaz (por defecto: qs -p <repo>/shell)
-#   GEN_AYUDANTE_CMD    comando del ayudante (por defecto: python3 <repo>/ayudante/mando.py);
-#                       vacío = no lanzarlo (por ejemplo, si la interfaz lo lanza ella misma)
+#   GEN_AYUDANTE_CMD    comando de un ayudante aparte (por defecto: vacío = no lanzarlo, porque la
+#                       interfaz ya lanza el suyo con shell/puente.sh mando y lo lee ella misma)
 #   GEN_TV_X, GEN_TV_Y  posición "aislada" de la TV en el layout (por defecto 10000 x 0)
 #   GEN_CACHE           carpeta de estado (por defecto ~/.cache/gen-consola)
 set -u
@@ -24,6 +29,7 @@ set -u
 REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 CACHE="${GEN_CACHE:-$HOME/.cache/gen-consola}"
 ESTADO="$CACHE/estado.json"
+ACTIVO="$CACHE/activo"   # señal para el escritorio: existe mientras el modo está activo
 SIMULAR=0
 ACCION=""
 
@@ -31,7 +37,7 @@ for a in "$@"; do
     case "$a" in
         --simular) SIMULAR=1 ;;
         on|off|estado|alternar) ACCION="$a" ;;
-        -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
         *) echo "{\"error\":\"argumento desconocido: $a\"}"; exit 1 ;;
     esac
 done
@@ -50,7 +56,7 @@ AUDIO_TV="${GEN_AUDIO_TV:-SAMSUNG}"
 TV_X="${GEN_TV_X:-10000}"
 TV_Y="${GEN_TV_Y:-0}"
 INTERFAZ_CMD="${GEN_INTERFAZ_CMD-qs -p $REPO/shell}"
-AYUDANTE_CMD="${GEN_AYUDANTE_CMD-python3 $REPO/ayudante/mando.py}"
+AYUDANTE_CMD="${GEN_AYUDANTE_CMD-}"
 
 log() { echo "modo: $*" >&2; }
 
@@ -64,6 +70,25 @@ hacer() {
     else
         "$@"
     fi
+}
+
+# Señal "la TV es de la consola": archivo activo + gancho de Hyprland (modo/tv-ventanas.lua).
+tv_exclusiva_on() {
+    if [ "$SIMULAR" = 1 ]; then
+        echo "[simular] escribiría '$SALIDA_TV' en $ACTIVO"
+    else
+        printf '%s\n' "$SALIDA_TV" > "$ACTIVO"
+    fi
+    if [ "$SIMULAR" = 1 ]; then
+        echo "[simular] hyprctl eval 'GEN_CONSOLA_TV = \"$SALIDA_TV\"' + modo/tv-ventanas.lua"
+    else
+        hyprctl eval "GEN_CONSOLA_TV = \"$SALIDA_TV\"
+$(cat "$REPO/modo/tv-ventanas.lua")" >/dev/null
+    fi
+}
+tv_exclusiva_off() {
+    hacer hyprctl eval 'GEN_CONSOLA_TV = nil'
+    if [ "$SIMULAR" = 1 ]; then echo "[simular] borraría $ACTIVO"; else rm -f "$ACTIVO"; fi
 }
 
 # --- Lectura del sistema (siempre real: leer está bien) --------------------------
@@ -133,7 +158,9 @@ cmd_estado() {
           --argjson tv "$(monitor_tv_json)" --arg audio "$(sink_por_defecto)" \
           --argjson vi "$vi" --argjson va "$va" --arg salida "$SALIDA_TV" \
           --arg interfaz "$INTERFAZ_CMD" --arg ayudante "$AYUDANTE_CMD" \
+          --arg marca "$ACTIVO" --argjson hay_marca "$([ -f "$ACTIVO" ] && echo true || echo false)" \
           '{activo:$activo, salida_tv:$salida, desde:($g.desde // null),
+            tv_exclusiva:{archivo:$marca, existe:$hay_marca},
             procesos:{interfaz:{pid:($g.procesos.interfaz // null), vivo:$vi},
                       ayudante:{pid:($g.procesos.ayudante // null), vivo:$va}},
             actual:{audio_por_defecto:$audio, tv:$tv},
@@ -182,7 +209,10 @@ cmd_on() {
     fi
     hacer hyprctl eval "$(lua_monitor "$SALIDA_TV" "$modo" "${TV_X}x${TV_Y}" "$escala")"
 
-    # 4. Interfaz y ayudante
+    # 4. La TV es solo de la consola (barra, notificaciones y ventanas del escritorio, afuera)
+    tv_exclusiva_on
+
+    # 5. Interfaz y ayudante
     local pid_i=null pid_a=null
     if [ -d "$REPO/shell" ] || [ "${GEN_INTERFAZ_CMD+x}" = x ]; then
         [ -n "$INTERFAZ_CMD" ] && pid_i="$(lanzar interfaz "$INTERFAZ_CMD")"
@@ -197,7 +227,7 @@ cmd_on() {
         fi
     fi
 
-    # 5. Guardar
+    # 6. Guardar
     local todo
     todo="$(jq -nc --argjson p "$previo" --argjson pi "$pid_i" --argjson pa "$pid_a" \
         --arg s "$SALIDA_TV" --argjson desde "$(date +%s)" \
@@ -214,6 +244,7 @@ cmd_on() {
 cmd_off() {
     if [ ! -f "$ESTADO" ]; then
         log "no está activo (no hay $ESTADO)"
+        [ -f "$ACTIVO" ] && tv_exclusiva_off   # marca colgada de un on que no terminó
         echo '{"ok":true,"aviso":"no-activo"}'
         return 0
     fi
@@ -237,7 +268,10 @@ cmd_off() {
         else log "el sink previo $a_prev ya no existe; el audio queda como está"; fi
     fi
 
-    # 3. Monitor de la TV: volver a lo que había
+    # 3. La TV vuelve a ser del escritorio
+    tv_exclusiva_off
+
+    # 4. Monitor de la TV: volver a lo que había
     local tv s
     tv="$(jq -c '.previo.tv' <<<"$g")"
     s="$(jq -r '.nombre' <<<"$tv")"

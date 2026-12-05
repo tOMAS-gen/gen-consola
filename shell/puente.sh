@@ -5,6 +5,7 @@
 #   puente.sh datos <comando> [args]     → backend/datos.py   (contrato 2)
 #   puente.sh accion <comando> [args]    → backend/accion.py  (contrato 3)
 #   puente.sh mando                      → ayudante/mando.py  (contrato 1)
+#   puente.sh sistema <comando> [args]   → backend/sistema.py (red, idioma, Android, energía…)
 #
 # Si la parte real todavía no existe, o si CONSOLA_SIMULADO=1, responde con shell/simulado/*.json
 # (datos), {"ok":true,"simulado":true} (acciones) o no emite nada (mando: queda el teclado).
@@ -34,6 +35,17 @@ case "$tipo" in
     else
       exec python3 "$REPO/backend/accion.py" "$@"
     fi ;;
+  sistema)
+    # Lecturas y acciones de la sección Sistema; en pruebas siempre con --simular (las lecturas lo ignoran).
+    if simulado "$REPO/backend/sistema.py"; then
+      cmd="${1:-}"
+      if [ -f "$SIM/sistema-$cmd.json" ]; then cat "$SIM/sistema-$cmd.json"
+      else echo "{\"ok\":true,\"simulado\":true,\"accion\":\"$cmd\"}"; fi
+    elif [ "${CONSOLA_PRUEBA:-0}" = "1" ]; then
+      exec python3 "$REPO/backend/sistema.py" "$@" --simular
+    else
+      exec python3 "$REPO/backend/sistema.py" "$@"
+    fi ;;
   mando)
     # Corre mientras viva la interfaz ($PPID): si Quickshell muere, no quedan procesos huérfanos.
     if simulado "$REPO/ayudante/mando.py"; then
@@ -45,5 +57,5 @@ case "$tipo" in
       while kill -0 "$PPID" 2>/dev/null && kill -0 "$hijo" 2>/dev/null; do sleep 2; done
       kill "$hijo" 2>/dev/null; wait "$hijo" 2>/dev/null
     fi ;;
-  *) echo "uso: puente.sh datos|accion|mando …" >&2; exit 2 ;;
+  *) echo "uso: puente.sh datos|accion|sistema|mando …" >&2; exit 2 ;;
 esac
