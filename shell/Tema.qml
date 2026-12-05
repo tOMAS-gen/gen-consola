@@ -47,8 +47,8 @@ Singleton {
     property real u: 19.2
     function px(n) { return Math.round(n * u); }
 
-    readonly property real anchoLateral: 7 * u
-    readonly property real margenContenido: 10 * u   // izquierda del contenido (después de la barra)
+    readonly property real anchoLateral: 5 * u
+    readonly property real margenContenido: anchoLateral + 3 * u   // izquierda del contenido (después de la barra)
     readonly property real margenDerecho: 3 * u
     readonly property real separacion: 1.3 * u
     readonly property real radioPanel: 1.65 * u

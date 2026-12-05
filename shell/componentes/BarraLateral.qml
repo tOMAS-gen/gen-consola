@@ -16,14 +16,14 @@ Rectangle {
 
     Column {
         anchors { top: parent.top; topMargin: 3 * Tema.u; horizontalCenter: parent.horizontalCenter }
-        spacing: 1.2 * Tema.u
+        spacing: 0.9 * Tema.u
         Repeater {
             model: Estado.secciones
             Item {
                 required property var modelData
                 required property int index
                 readonly property bool activa: Estado.seccion === modelData.id
-                width: 4.4 * Tema.u; height: width
+                width: 3.5 * Tema.u; height: width
                 MarcoFoco { activo: parent.activa && Estado.enLateral && !Estado.menuHome; radio: width / 2 }
                 Rectangle {
                     anchors.fill: parent; radius: width / 2
@@ -32,7 +32,7 @@ Rectangle {
                 }
                 Icono {
                     anchors.centerIn: parent
-                    nombre: modelData.icono; tam: 2.2
+                    nombre: modelData.icono; tam: 1.8
                     color: parent.activa ? Tema.acentoBarra : Tema.texto
                 }
                 MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: Estado.irA(modelData.id) }
@@ -44,9 +44,9 @@ Rectangle {
         spacing: 0.6 * Tema.u
         Icono {
             anchors.horizontalCenter: parent.horizontalCenter
-            nombre: "input-gaming"; tam: 1.4
+            nombre: "input-gaming"; tam: 1.25
             color: Estado.mandoConectado ? Tema.acentoBarra : Tema.tenue
         }
-        Reloj { anchors.horizontalCenter: parent.horizontalCenter; tam: 1.4 }
+        Reloj { anchors.horizontalCenter: parent.horizontalCenter; tam: 1.25 }
     }
 }
