@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import ".."
 
 // Mosaico de la grilla (juego, app, sección, archivo). Muestra imagen si hay; si no, un degradado
@@ -17,6 +18,17 @@ Item {
     property bool etiquetaGrande: false
     property bool iconoCentral: !imagen
     property real radio: Tema.radio
+    readonly property string marca: {
+        if (!estiloAplicacion || !item) return "";
+        switch (item.id) {
+        case "youtube":
+        case "youtube-tv": return "youtube";
+        case "netflix":
+        case "com.netflix.mediaclient": return "netflix";
+        case "disney": return "disney";
+        default: return "";
+        }
+    }
     signal activado()
 
     scale: enfocado ? Tema.escalaFoco : 1
@@ -60,7 +72,8 @@ Item {
             anchors.centerIn: logo
             width: 4.5 * Tema.u; height: width; radius: width / 2
             visible: m.estiloAplicacion && foto.status !== Image.Ready
-            color: m.enfocado ? Tema.botonHover : Tema.boton
+            color: logo.status !== Image.Ready && m.marca === "disney" ? "#16375d"
+                : m.enfocado ? Tema.botonHover : Tema.boton
             Behavior on color { ColorAnimation { duration: Tema.animRapida } }
         }
         Image {   // logo/ícono de app (centrado, sobre el degradado)
@@ -69,7 +82,14 @@ Item {
             anchors.verticalCenterOffset: m.estiloAplicacion ? -1.5 * Tema.u : m.etiqueta ? -0.8 * Tema.u : 0
             width: m.estiloAplicacion ? 2.9 * Tema.u : Math.min(m.width, m.height) * 0.42
             height: width
-            source: m.item && m.item.logo && foto.status !== Image.Ready ? "file://" + m.item.logo : ""
+            source: {
+                if (foto.status === Image.Ready || !m.item) return "";
+                if (m.item.logo) return "file://" + m.item.logo;
+                if (!m.marca) return "";
+                const icono = Quickshell.iconPath(m.marca, true);
+                return icono || (m.marca === "disney" ? "" :
+                    "file://" + Estado.home + "/.local/share/icons/Papirus/64x64/apps/" + m.marca + ".svg");
+            }
             sourceSize: Qt.size(width * 2, height * 2)
             fillMode: Image.PreserveAspectFit
             asynchronous: true
@@ -77,10 +97,18 @@ Item {
         Icono {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: m.estiloAplicacion ? -1.5 * Tema.u : m.etiqueta ? -0.8 * Tema.u : 0
-            visible: m.iconoCentral && foto.status !== Image.Ready && logo.status !== Image.Ready
+            visible: m.iconoCentral && !m.marca && foto.status !== Image.Ready && logo.status !== Image.Ready
             nombre: m.item ? (m.item.icono || "") : ""
             tam: m.estiloAplicacion ? 2.4 : Math.min(m.width, m.height) / Tema.u * 0.32
             color: Tema.texto
+        }
+        Texto {
+            anchors.centerIn: logo
+            visible: m.marca !== "" && foto.status !== Image.Ready && logo.status !== Image.Ready
+            text: m.marca === "disney" ? "D+" : m.marca === "netflix" ? "N" : "YT"
+            color: m.marca === "netflix" ? "#ff4b55" : Tema.texto
+            tam: 2
+            font.bold: true
         }
         Rectangle {   // sombreado para que se lea la etiqueta
             anchors.fill: parent

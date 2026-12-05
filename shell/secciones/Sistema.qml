@@ -170,6 +170,7 @@ Item {
                     valor: modelData.valor || ""
                     cambiable: !!modelData.cambiable
                     progreso: modelData.progreso === undefined ? -1 : modelData.progreso
+                    valorDebajo: modelData.clave === "salidaAudio"
                     destacado: modelData.clave === "res"
                     enfocado: parent.foco
                 }
@@ -183,6 +184,7 @@ Item {
                     implicitHeight: 4.6 * Tema.u
                     radio: Tema.radio
                     conFondo: true
+                    seleccionado: modelData.clave === "aplicar" && s.modoElegido !== s.pantalla.modo
                     icono: modelData.clave === "silencio" ? "audio-volume-muted"
                         : modelData.clave === "salir" ? "system-log-out" : "video-display"
                     onActivado: s.elegir(modelData.clave)
