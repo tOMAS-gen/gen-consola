@@ -149,7 +149,7 @@ lanzar() { # nombre comando...
         echo null
         return
     fi
-    setsid sh -c "$*" >"$CACHE/$nombre.log" 2>&1 < /dev/null &
+    setsid sh -c "$*" >"$CACHE/$nombre.log" 2>&1 < /dev/null 9>&- &
     echo $!
 }
 
@@ -194,6 +194,31 @@ cmd_estado() {
             comandos:{interfaz:$interfaz, ayudante:$ayudante}}'
 }
 
+# IPC por PID: una instancia de prueba u otra configuración no recibe la transición.
+ipc_transicion() {
+    local pid="$1"; shift
+    timeout 0.5s qs ipc --pid "$pid" call transicion "$@"
+}
+
+esperar_cortina() {
+    local pid="$1" fase="$2" limite=$((SECONDS + 3))
+    while ((SECONDS < limite)); do
+        vivo "$pid" || return 1
+        if [ "$fase" = cubierta ]; then
+            # QML ya puede contestar antes de que Hyprland haya presentado la capa.
+            if hyprctl layers -j | jq -e --arg s "$SALIDA_TV" --argjson p "$pid" \
+                'any(.[$s].levels["3"][]?; .namespace == "gen-consola" and .pid == $p and .alpha >= 1)' >/dev/null; then
+                sleep 0.05
+                return 0
+            fi
+        elif [ "$(ipc_transicion "$pid" fase 2>/dev/null)" = "$fase" ]; then
+            return 0
+        fi
+        sleep 0.05
+    done
+    return 1
+}
+
 # --- on ------------------------------------------------------------------------
 cmd_on() {
     if [ -f "$ESTADO" ] && [ "$SIMULAR" = 0 ]; then
@@ -227,27 +252,47 @@ cmd_on() {
 
     # 3. Aislar el cursor: TV en una posición lejana, no contigua a ningún otro monitor.
     #    Si la TV estaba apagada o en espejo, esto mismo la enciende como pantalla aparte.
-    local modo escala
+    local modo escala activar_monitor=false pid_i=null pid_a=null
     modo="$(jq -r '"\(.ancho)x\(.alto)@\(.hz*100|round/100)"' <<<"$tv")"
     escala="$(jq -r '.escala' <<<"$tv")"
     if [ "$(jq -r '.desactivado or (.espejo != "none")' <<<"$tv")" = true ]; then
         modo="preferred"; escala="auto"
+        activar_monitor=true
     fi
-    hacer hyprctl eval "$(lua_monitor "$SALIDA_TV" "$modo" "${TV_X}x${TV_Y}" "$escala")"
+    local monitor
+    monitor="$(lua_monitor "$SALIDA_TV" "$modo" "${TV_X}x${TV_Y}" "$escala")"
+    # La capa se puede mostrar antes de mover una TV que ya está extendida.
+    if [ "$activar_monitor" = true ]; then hacer hyprctl eval "$monitor"; fi
+    if [ "${GEN_INTERFAZ_CMD+x}" != x ] && [ -d "$REPO/shell" ]; then
+        local salida_q shell_q
+        printf -v salida_q '%q' "$SALIDA_TV"
+        printf -v shell_q '%q' "$REPO/shell"
+        pid_i="$(lanzar interfaz "exec env CONSOLA_TRANSICION=1 CONSOLA_PANTALLA=$salida_q qs -p $shell_q")"
+        if [ "$SIMULAR" = 0 ] && ! esperar_cortina "$pid_i" cubierta; then
+            log "la cortina no llegó a cubrir $SALIDA_TV"
+        fi
+    fi
+    if [ "$activar_monitor" = false ]; then hacer hyprctl eval "$monitor"; fi
+
+    # El escritorio cambia detrás de la cortina que ya está opaca.
+    tv_exclusiva_on
+    if [ "${GEN_INTERFAZ_CMD+x}" != x ]; then
+        if [ "$SIMULAR" = 1 ]; then
+            echo "[simular] IPC transicion entrar"
+        elif vivo "$pid_i"; then
+            ipc_transicion "$pid_i" entrar >/dev/null || log "no pude iniciar la animación de entrada"
+        fi
+    fi
 
     # 3b. Mover la TV reconecta el HDMI y WirePlumber puede pasar la tarjeta al perfil de
     #     otro monitor (la tarjeta HDMI tiene un solo perfil activo): volver al que había.
     asegurar_perfil "$perfil_prev"
     [ "$SIMULAR" = 1 ] || audio_tv="$(sink_tv)"
 
-    # 4. La TV es solo de la consola (barra, notificaciones y ventanas del escritorio, afuera)
-    tv_exclusiva_on
-
-    # 5. Interfaz y ayudante
-    local pid_i=null pid_a=null
-    if [ -d "$REPO/shell" ] || [ "${GEN_INTERFAZ_CMD+x}" = x ]; then
+    # 5. Interfaz personalizada y ayudante
+    if [ "${GEN_INTERFAZ_CMD+x}" = x ]; then
         [ -n "$INTERFAZ_CMD" ] && pid_i="$(lanzar interfaz "$INTERFAZ_CMD")"
-    else
+    elif [ ! -d "$REPO/shell" ]; then
         log "todavía no existe $REPO/shell: no lanzo la interfaz (comando: $INTERFAZ_CMD)"
     fi
     if [ -n "$AYUDANTE_CMD" ]; then
@@ -293,9 +338,24 @@ cmd_off() {
     fi
     local g; g="$(cat "$ESTADO")"
 
-    # 1. Cerrar lo lanzado (al grupo de procesos entero: setsid lo hizo líder)
+    # 1. La interfaz se funde a la cortina y la mantiene hasta restaurar la TV.
+    local pid_i cortina_lista=false
+    pid_i="$(jq -r '.procesos.interfaz // empty' <<<"$g")"
+    if vivo "$pid_i" && [ "${GEN_INTERFAZ_CMD+x}" != x ]; then
+        if [ "$SIMULAR" = 1 ]; then
+            hacer qs ipc --pid "$pid_i" call transicion salir
+        elif ipc_transicion "$pid_i" salir >/dev/null 2>&1; then
+            if esperar_cortina "$pid_i" cerrada; then
+                cortina_lista=true
+            else
+                log "la cortina no confirmó el fin de la animación de salida"
+            fi
+        fi
+    fi
+
+    # 2. Cerrar ayudante y audio (al grupo de procesos entero: setsid lo hizo líder).
     local n pid
-    for n in interfaz ayudante ruteo audio; do
+    for n in ayudante ruteo audio; do
         pid="$(jq -r ".procesos.$n // empty" <<<"$g")"
         if vivo "$pid"; then
             hacer kill -TERM -- "-$pid"
@@ -303,7 +363,9 @@ cmd_off() {
     done
 
     # 3. La TV vuelve a ser del escritorio
-    tv_exclusiva_off "$(jq -r '.previo.tv_escritorio // empty' <<<"$g")" "$(jq -r '.previo.no_warps // "false"' <<<"$g")"
+    local ws_prev
+    ws_prev="$(jq -r '.previo.tv_escritorio // empty' <<<"$g")"
+    tv_exclusiva_off "$ws_prev" "$(jq -r '.previo.no_warps // "false"' <<<"$g")"
 
     # 4. Monitor de la TV: volver a lo que había
     local tv s
@@ -318,7 +380,19 @@ cmd_off() {
         hacer hyprctl eval "$(lua_monitor "$s" \
             "$(jq -r '"\(.ancho)x\(.alto)@\(.hz*100|round/100)"' <<<"$tv")" \
             "$(jq -r '"\(.x)x\(.y)"' <<<"$tv")" "$(jq -r '.escala' <<<"$tv")")"
+        # Con la TV extendida, el slide del escritorio anterior se completa detrás del negro.
+        if [ "$cortina_lista" = true ] && [ -n "$ws_prev" ] && [ "$ws_prev" != null ] && [ "$ws_prev" != 10 ]; then
+            local duracion
+            duracion="$(hyprctl animations -j | jq -r '
+                [.[0][] | select(.overridden and
+                    (.name | IN("global", "workspaces", "workspacesIn", "workspacesOut")))]
+                | INDEX(.name) as $a
+                | [$a.workspacesIn // $a.workspaces // $a.global, $a.workspacesOut // $a.workspaces // $a.global]
+                | map(select(.enabled) | .speed / 10) | (max // 0) + 0.05')"
+            sleep "${duracion:-0.25}"
+        fi
     fi
+    if vivo "$pid_i"; then hacer kill -TERM -- "-$pid_i"; fi
 
     # 5. Audio: perfil de la tarjeta y sink por defecto como estaban (buscado por nombre: los id de PipeWire cambian)
     local a_prev id_prev
@@ -333,6 +407,15 @@ cmd_off() {
     if [ "$SIMULAR" = 1 ]; then echo "[simular] borraría $ESTADO"; else rm -f "$ESTADO" "$CACHE/pantalla"; fi
     echo '{"ok":true}'
 }
+
+# Las transiciones dejan estado visible durante varios cuadros. Serializar on/off evita
+# que dos atajos compitan por la misma cortina o guarden un estado previo a medio restaurar.
+if [ "$SIMULAR" = 0 ] && [ "$ACCION" != estado ]; then
+    mkdir -p "$CACHE" && exec 9>"$CACHE/modo.lock" && flock 9 || {
+        echo '{"ok":false,"error":"no pude bloquear la transición del modo"}'
+        exit 1
+    }
+fi
 
 case "$ACCION" in
     estado) cmd_estado ;;

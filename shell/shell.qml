@@ -8,9 +8,26 @@ import "componentes"
 // Variables útiles: CONSOLA_PANTALLA=DP-1 (otra salida), CONSOLA_PRUEBA=1 (acciones simuladas y
 // sin tomar el teclado), CONSOLA_SIMULADO=1 (usar shell/simulado/*.json aunque exista el backend).
 ShellRoot {
-    Ventana {}
+    Ventana { id: ventana }
     MenuHome {}
     IndicadorVolumen {}
+
+    Binding {
+        target: Estado
+        property: "transicionActiva"
+        value: ventana.transicion.activa
+    }
+
+    IpcHandler {
+        target: "transicion"
+        function entrar(): void { ventana.transicion.entrar(); }
+        function salir(): string {
+            Estado.menuHome = false;
+            ventana.transicion.salir();
+            return "saliendo";
+        }
+        function fase(): string { return ventana.transicion.fase; }
+    }
 
     Connections {
         target: Quickshell
