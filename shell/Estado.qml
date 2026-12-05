@@ -1,0 +1,265 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "componentes"
+
+// Estado central de la interfaz: catálogos, navegación global (sección, barra lateral, menú Home),
+// mando y acciones. Las secciones solo leen de acá y llaman a sus funciones.
+//
+// Todo lo que sale de la interfaz pasa por shell/puente.sh (ver docs/contratos.md):
+//   datos   → backend/datos.py   (o shell/simulado/*.json mientras no exista)
+//   accion  → backend/accion.py  (o respuesta simulada)
+//   mando   → ayudante/mando.py  (o nada: se usa el teclado)
+Singleton {
+    id: e
+
+    readonly property string home: Quickshell.env("HOME") || ""
+    function expandir(p) { return (p || "").replace(/^~(?=\/|$)/, home); }
+
+    // CONSOLA_PRUEBA=1: las acciones se piden con --simular y la interfaz no toma el teclado de forma exclusiva.
+    readonly property bool prueba: (Quickshell.env("CONSOLA_PRUEBA") || "") === "1"
+
+    // ---------- Preferencias (config/preferencias.json, o simulado) ----------
+    property var preferencias: ({})
+    readonly property string pantalla: Quickshell.env("CONSOLA_PANTALLA") || preferencias.salida_tv || "HDMI-A-1"
+    readonly property string nombreUsuario: Quickshell.env("CONSOLA_USUARIO") || preferencias.nombre_usuario || "Tomi"
+    readonly property string fondo: expandir(preferencias.fondo || "~/.config/background")
+    readonly property var carpetas: (preferencias.carpetas_video || ["~/Videos", "~/Descargas"]).map(c => {
+        const ruta = typeof c === "string" ? c : c.ruta;
+        return { ruta: expandir(ruta), nombre: (typeof c === "string" ? null : c.nombre) || ruta.replace(/\/$/, "").split("/").pop() };
+    })
+    FileView {
+        path: Quickshell.shellPath("../config/preferencias.json")
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { try { e.preferencias = JSON.parse(text()); } catch (err) { e.avisar("config/preferencias.json tiene un error"); } }
+        onLoadFailed: simPref.reload()
+    }
+    FileView {
+        id: simPref
+        path: Quickshell.shellPath("simulado/preferencias.json")
+        blockLoading: false
+        onLoaded: { if (Object.keys(e.preferencias).length === 0) { try { e.preferencias = JSON.parse(text()); } catch (err) {} } }
+    }
+
+    // ---------- Secciones y navegación global ----------
+    readonly property var secciones: [
+        { id: "inicio", nombre: "Inicio", icono: "go-home" },
+        { id: "juegos", nombre: "Juegos", icono: "input-gaming" },
+        { id: "aplicaciones", nombre: "Aplicaciones", icono: "view-app-grid" },
+        { id: "archivos", nombre: "Archivos", icono: "folder-videos" },
+        { id: "sistema", nombre: "Sistema", icono: "emblem-system" }
+    ]
+    property string seccion: "inicio"
+    property bool enLateral: false
+    readonly property int indiceSeccion: Math.max(0, secciones.findIndex(s => s.id === seccion))
+    function irA(id) { seccion = id; enLateral = false; }
+    function seccionRelativa(delta, circular) {
+        const n = secciones.length;
+        let i = indiceSeccion + delta;
+        i = circular ? (i + n) % n : Math.max(0, Math.min(n - 1, i));
+        seccion = secciones[i].id;
+    }
+
+    property bool menuHome: false            // menú del botón Home abierto
+    property bool oculta: false              // la interfaz quedó detrás de un juego/app/video
+    property var enCurso: null               // ítem abierto en primer plano (o null)
+    property string carpetaPedida: ""        // carpeta a abrir en Archivos (desde un fijado/reciente)
+
+    signal entradaInterfaz(string accion)    // para la ventana principal
+    signal entradaMenu(string accion)        // para el menú Home
+
+    // Punto único de entrada de navegación: mando, teclado e IPC llegan acá.
+    // Acciones: arriba abajo izq der a b x y lb rb home start select
+    function entrada(accion) {
+        if (accion === "home") { menuHome = !menuHome; return; }
+        if (menuHome) { entradaMenu(accion); return; }
+        if (oculta) return;                  // con algo abierto solo importa Home
+        entradaInterfaz(accion);
+    }
+    function volverAlInicio() { menuHome = false; oculta = false; irA("inicio"); }
+
+    // ---------- Avisos ----------
+    property string aviso: ""
+    property int avisoSerie: 0
+    function avisar(texto) { aviso = texto; avisoSerie++; console.log("[aviso] " + texto); }
+
+    // ---------- Catálogos ----------
+    property var juegos: []
+    property bool juegosCargando: true
+    property string juegosError: ""
+    property var programas: []               // apps de escritorio/web (lista curada del backend)
+    property var appsAndroid: []
+    property string avisoAndroid: ""         // p. ej. "waydroid-no-instalado"
+    property var recientes: []
+    property var fijadosCrudos: []
+    // Los fijados del backend no traen imágenes: se completan con el catálogo (portada, héroe, logo).
+    readonly property var fijados: fijadosCrudos.map(f => completar(f))
+    function completar(x) {
+        const fuente = x.tipo === "juego" ? juegos : x.tipo === "app" ? programas.concat(appsAndroid) : [];
+        const c = fuente.find(y => y.id === x.id);
+        return c ? Object.assign({}, x, { imagen: x.imagen || c.imagen, heroe: x.heroe || c.heroe, logo: x.logo || c.logo, subtitulo: c.subtitulo }) : x;
+    }
+    property var sistema: ({ pantalla: { salida: "", modo: "", modos: [] }, audio: { volumen: 0, silencio: false, salida: "" }, mando: { conectado: false, bateria: null } })
+
+    readonly property var continuar: juegos.length > 0 ? juegos[0] : null
+
+    function haceCuanto(seg) {
+        if (!seg) return "";
+        const d = Date.now() / 1000 - seg;
+        if (d < 3600) return "hace un rato";
+        if (d < 86400) return "hace " + Math.round(d / 3600) + " h";
+        const dias = Math.round(d / 86400);
+        return dias === 1 ? "ayer" : "hace " + dias + " días";
+    }
+    // Convierte cualquier elemento del backend (juego, app, archivo, reciente, fijado) al formato de la interfaz:
+    // { tipo: juego|app|archivo|seccion, id, origen, nombre, subtitulo, imagen, heroe, logo, icono, ruta }
+    function normalizar(x) {
+        if (!x || x.aviso) return null;
+        const tipo = x.tipo || (x.ruta && !x.origen ? "archivo" : x.origen === "steam" ? "juego" : "app");
+        if (tipo === "juego" || tipo === "steam") {
+            const partes = ["Steam"];
+            if (x.ultima_vez) partes.push(haceCuanto(x.ultima_vez));
+            if (x.horas) partes.push(Math.round(x.horas) + " h jugadas");
+            return { tipo: "juego", id: String(x.id), origen: x.origen || "steam", nombre: x.nombre, subtitulo: partes.join(" · "),
+                     imagen: x.portada || "", heroe: x.heroe || "", logo: "", icono: "input-gaming" };
+        }
+        if (tipo === "archivo" || tipo === "video" || tipo === "carpeta") {
+            const ruta = expandir(x.ruta);
+            const carpeta = tipo === "carpeta" || !/\.[A-Za-z0-9]{2,5}$/.test(ruta);
+            return { tipo: "archivo", id: ruta, ruta: ruta, carpeta: carpeta, nombre: x.nombre || ruta.split("/").pop(),
+                     subtitulo: "Archivos", imagen: "", heroe: "", logo: "", icono: carpeta ? "folder-videos" : "video-x-generic" };
+        }
+        if (tipo === "seccion") {
+            const s = secciones.find(z => z.id === x.id) || {};
+            return { tipo: "seccion", id: x.id, nombre: x.nombre || s.nombre, subtitulo: "", imagen: "", heroe: "", logo: "", icono: s.icono || "go-home" };
+        }
+        const origenes = { android: "Android", web: "Web", desktop: "Aplicación" };
+        return { tipo: "app", id: String(x.id), origen: x.origen || "desktop", nombre: x.nombre, subtitulo: origenes[x.origen] || "Aplicación",
+                 imagen: "", heroe: "", logo: x.icono || "", icono: x.origen === "android" ? "phone" : "media-playback-start" };
+    }
+    function normalizarLista(l) { return (Array.isArray(l) ? l : []).map(normalizar).filter(x => x); }
+
+    // ---------- Datos (contrato 2) ----------
+    function recargar() {
+        cJuegos.pedir(["datos", "juegos"]);
+        cApps.pedir(["datos", "apps"]);
+        cRecientes.pedir(["datos", "recientes"]);
+        cFijados.pedir(["datos", "fijados"]);
+        actualizarSistema();
+    }
+    function actualizarSistema() { cSistema.pedir(["datos", "sistema"]); }
+    Component.onCompleted: recargar()
+
+    Consulta {
+        id: cJuegos
+        onResultado: d => { e.juegos = e.normalizarLista(d); e.juegosCargando = false; }
+        onFallo: err => { e.juegosError = err; e.juegosCargando = false; }
+    }
+    Consulta {
+        id: cApps
+        onResultado: d => {
+            const lista = Array.isArray(d) ? d : [];
+            const aviso = lista.find(x => x && x.aviso);
+            e.avisoAndroid = aviso ? aviso.aviso : "";
+            const apps = e.normalizarLista(lista);
+            e.programas = apps.filter(a => a.origen !== "android");
+            e.appsAndroid = apps.filter(a => a.origen === "android");
+        }
+    }
+    Consulta { id: cRecientes; onResultado: d => e.recientes = e.normalizarLista(d).map(r => e.completar(r)) }
+    Consulta { id: cFijados; onResultado: d => e.fijadosCrudos = e.normalizarLista(Array.isArray(d) ? d : (d.fijados || [])) }
+    Consulta { id: cSistema; onResultado: d => e.sistema = d }
+
+    readonly property string mensajeAndroid: avisoAndroid === "waydroid-no-instalado"
+        ? "Waydroid no está instalado. Cuando lo instales («sudo dnf install waydroid» y «sudo waydroid init») las apps de Android aparecen acá."
+        : avisoAndroid ? "Android: " + avisoAndroid : "No hay apps de Android instaladas."
+
+    // ---------- Acciones (contrato 3) ----------
+    Component { id: compAccion; Consulta {} }
+    function accion(args, alTerminar) {
+        const c = compAccion.createObject(e);
+        c.resultado.connect(d => {
+            if (d && d.ok === false) e.avisar(d.error || "No se pudo: " + args.join(" "));
+            else if (alTerminar) alTerminar(d || {});
+            c.destroy();
+        });
+        c.fallo.connect(err => { e.avisar(err); c.destroy(); });
+        c.pedir(["accion"].concat(args));
+    }
+
+    function lanzar(item) {
+        if (!item) return;
+        let args;
+        switch (item.tipo) {
+        case "seccion": irA(item.id); return;
+        case "juego": args = ["abrir", "juego", item.id]; break;
+        case "app": args = ["abrir", "app", item.origen, item.id]; break;
+        case "archivo":
+            if (item.carpeta) { carpetaPedida = item.ruta; irA("archivos"); return; }
+            args = ["abrir", "archivo", item.ruta]; break;
+        default: return;
+        }
+        accion(args, d => {
+            if (d.simulado) { avisar("Simulado: " + args.join(" ")); return; }
+            enCurso = item;
+            oculta = true;
+        });
+    }
+    function cerrarEnCurso() {
+        menuHome = false;
+        if (!enCurso) { avisar("No hay nada abierto"); return; }
+        accion(["cerrar"], () => { enCurso = null; oculta = false; });
+    }
+    function cambiarVolumen(delta) {
+        const a = sistema.audio || {};
+        const v = Math.max(0, Math.min(1, (a.volumen || 0) + delta));
+        sistema = Object.assign({}, sistema, { audio: Object.assign({}, a, { volumen: v }) });
+        accion(["volumen", (delta >= 0 ? "+" : "-") + Math.abs(delta).toFixed(2)]);
+    }
+    function alternarSilencio() {
+        const a = sistema.audio || {};
+        sistema = Object.assign({}, sistema, { audio: Object.assign({}, a, { silencio: !a.silencio }) });
+        accion(["silencio"]);
+    }
+    function aplicarPantalla(modo) {
+        accion(["pantalla", modo], d => avisar((d.simulado ? "Simulado: " : "Aplicado: ") + modo));
+    }
+    // Salir del modo: lo hace modo/modo.sh off (contrato 4), que también cierra esta interfaz.
+    function salirDelModo() {
+        menuHome = false;
+        const cmd = [Quickshell.shellPath("../modo/modo.sh"), "off"];
+        if (prueba) { avisar("Prueba: modo.sh off --simular"); cmd.push("--simular"); }
+        Quickshell.execDetached(cmd);
+    }
+
+    // ---------- Mando (contrato 1) ----------
+    property bool mandoConectado: false
+    property var mandoBateria: null
+    property string mandoNombre: ""
+    readonly property var botones: ({
+        up: "arriba", down: "abajo", left: "izq", right: "der",
+        a: "a", b: "b", x: "x", y: "y", lb: "lb", rb: "rb", start: "start", select: "select", home: "home"
+    })
+    function eventoMando(ev) {
+        if (ev.ev === "press" || (ev.ev === "repeat" && ["up", "down", "left", "right"].indexOf(ev.btn) >= 0)) {
+            const acc = botones[ev.btn];
+            if (acc) entrada(acc);
+        } else if (ev.ev === "connected") {
+            mandoConectado = true; mandoNombre = ev.nombre || "Mando"; mandoBateria = ev.bateria === undefined ? null : ev.bateria;
+        } else if (ev.ev === "disconnected") {
+            mandoConectado = false;
+        }
+    }
+    Process {
+        id: mando
+        running: true
+        command: [Quickshell.shellPath("puente.sh"), "mando"]
+        stdout: SplitParser {
+            onRead: linea => { try { e.eventoMando(JSON.parse(linea)); } catch (err) {} }
+        }
+        onExited: reinicioMando.start()
+    }
+    Timer { id: reinicioMando; interval: 3000; onTriggered: mando.running = true }
+}

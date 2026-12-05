@@ -1,0 +1,50 @@
+[
+ {
+  "id": "730",
+  "nombre": "Counter-Strike 2",
+  "origen": "steam",
+  "portada": "/home/tomi/.local/share/Steam/appcache/librarycache/730/library_600x900.jpg",
+  "heroe": "/home/tomi/.local/share/Steam/appcache/librarycache/730/library_hero.jpg",
+  "ultima_vez": 1796500453,
+  "horas": 412.5,
+  "tipo": "juego"
+ },
+ {
+  "id": "1971870",
+  "nombre": "Mortal Kombat 1",
+  "origen": "steam",
+  "portada": "/home/tomi/.local/share/Steam/appcache/librarycache/1971870/library_600x900.jpg",
+  "heroe": "/home/tomi/.local/share/Steam/appcache/librarycache/1971870/library_hero.jpg",
+  "ultima_vez": 1796497926,
+  "horas": 38.0,
+  "tipo": "juego"
+ },
+ {
+  "tipo": "app",
+  "id": "youtube-tv",
+  "nombre": "YouTube",
+  "origen": "web"
+ },
+ {
+  "tipo": "app",
+  "id": "directv-go",
+  "nombre": "DirecTV GO",
+  "origen": "web"
+ },
+ {
+  "id": "2129530",
+  "nombre": "REANIMAL",
+  "origen": "steam",
+  "portada": null,
+  "heroe": "/home/tomi/.local/share/Steam/appcache/librarycache/2129530/69fca251a9b4ae48d89283b0ba1fdac37742d818/library_hero.jpg",
+  "ultima_vez": 1796445320,
+  "horas": 3.5,
+  "tipo": "juego"
+ },
+ {
+  "tipo": "app",
+  "id": "com.discordapp.Discord",
+  "nombre": "Discord",
+  "origen": "desktop"
+ }
+]

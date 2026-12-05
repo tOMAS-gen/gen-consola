@@ -1,0 +1,48 @@
+{
+ "carpeta": "/home/tomi/Videos",
+ "padre": "/home/tomi",
+ "items": [
+  {
+   "nombre": "Series",
+   "ruta": "/home/tomi/Videos/Series",
+   "tipo": "carpeta",
+   "tamano": 0,
+   "modificado": 1796000000
+  },
+  {
+   "nombre": "Película.mkv",
+   "ruta": "/home/tomi/Videos/Película.mkv",
+   "tipo": "video",
+   "tamano": 2147483648,
+   "modificado": 1796400000
+  },
+  {
+   "nombre": "Recital 2025.mp4",
+   "ruta": "/home/tomi/Videos/Recital 2025.mp4",
+   "tipo": "video",
+   "tamano": 734003200,
+   "modificado": 1796300000
+  },
+  {
+   "nombre": "Vacaciones.webm",
+   "ruta": "/home/tomi/Videos/Vacaciones.webm",
+   "tipo": "video",
+   "tamano": 157286400,
+   "modificado": 1796200000
+  },
+  {
+   "nombre": "Banda sonora.flac",
+   "ruta": "/home/tomi/Videos/Banda sonora.flac",
+   "tipo": "audio",
+   "tamano": 36700160,
+   "modificado": 1796100000
+  },
+  {
+   "nombre": "notas.txt",
+   "ruta": "/home/tomi/Videos/notas.txt",
+   "tipo": "otro",
+   "tamano": 2048,
+   "modificado": 1796000000
+  }
+ ]
+}

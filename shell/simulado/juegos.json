@@ -1,0 +1,56 @@
+[
+ {
+  "id": "730",
+  "nombre": "Counter-Strike 2",
+  "origen": "steam",
+  "portada": "/home/tomi/.local/share/Steam/appcache/librarycache/730/library_600x900.jpg",
+  "heroe": "/home/tomi/.local/share/Steam/appcache/librarycache/730/library_hero.jpg",
+  "ultima_vez": 1796500453,
+  "horas": 412.5
+ },
+ {
+  "id": "1971870",
+  "nombre": "Mortal Kombat 1",
+  "origen": "steam",
+  "portada": "/home/tomi/.local/share/Steam/appcache/librarycache/1971870/library_600x900.jpg",
+  "heroe": "/home/tomi/.local/share/Steam/appcache/librarycache/1971870/library_hero.jpg",
+  "ultima_vez": 1796497926,
+  "horas": 38.0
+ },
+ {
+  "id": "2129530",
+  "nombre": "REANIMAL",
+  "origen": "steam",
+  "portada": null,
+  "heroe": "/home/tomi/.local/share/Steam/appcache/librarycache/2129530/69fca251a9b4ae48d89283b0ba1fdac37742d818/library_hero.jpg",
+  "ultima_vez": 1796445320,
+  "horas": 3.5
+ },
+ {
+  "id": "714010",
+  "nombre": "Aimlabs",
+  "origen": "steam",
+  "portada": null,
+  "heroe": "/home/tomi/.local/share/Steam/appcache/librarycache/714010/4e6adbea48b54b5aa8ccddc02a2213ec88c3b9ac/library_hero.jpg",
+  "ultima_vez": 1796075831,
+  "horas": 12.3
+ },
+ {
+  "id": "1245620",
+  "nombre": "Elden Ring",
+  "origen": "steam",
+  "portada": null,
+  "heroe": null,
+  "ultima_vez": 1796000000,
+  "horas": 120.0
+ },
+ {
+  "id": "252950",
+  "nombre": "Rocket League",
+  "origen": "steam",
+  "portada": null,
+  "heroe": null,
+  "ultima_vez": 0,
+  "horas": 55.0
+ }
+]

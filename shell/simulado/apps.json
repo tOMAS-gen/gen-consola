@@ -1,0 +1,29 @@
+[
+ {
+  "aviso": "waydroid-no-instalado"
+ },
+ {
+  "id": "youtube-tv",
+  "nombre": "YouTube",
+  "origen": "web",
+  "icono": null
+ },
+ {
+  "id": "com.google.Chrome",
+  "nombre": "Google Chrome",
+  "origen": "desktop",
+  "icono": null
+ },
+ {
+  "id": "com.discordapp.Discord",
+  "nombre": "Discord",
+  "origen": "desktop",
+  "icono": null
+ },
+ {
+  "id": "directv-go",
+  "nombre": "DirecTV GO",
+  "origen": "web",
+  "icono": null
+ }
+]
