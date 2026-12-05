@@ -28,8 +28,8 @@ Botones: `up down left right a b x y lb rb lt rt l3 r3 start select home back_l 
 ## 2. Datos (interfaz → backend)
 `python3 backend/datos.py <comando>` imprime **JSON en stdout** y sale con código 0 (o `{"error":"..."}` y código 1).
 - `juegos` → `[{"id":"730","nombre":"Counter-Strike 2","origen":"steam","portada":"/ruta/o/null","heroe":"/ruta/o/null","ultima_vez":1733420000,"horas":42.0}]` ordenado por última vez.
-- `apps` → `[{"id":"com.algo","nombre":"...","origen":"android|desktop|web","icono":"/ruta/o/null"}]`. Si Waydroid no está: las de Android se omiten y se agrega `{"aviso":"waydroid-no-instalado"}` como primer elemento.
-- `archivos <carpeta>` → `{"carpeta":"...","padre":"...","items":[{"nombre":"...","ruta":"...","tipo":"carpeta|video|audio|imagen|otro","tamano":123,"modificado":1733420000}]}`.
+- `apps` → `[{"id":"com.algo","nombre":"...","origen":"android|desktop|web","icono":"/ruta/o/null"}]`. Si Waydroid no está: las de Android se omiten y se agrega `{"aviso":"waydroid-no-instalado"}` como primer elemento. Las de Android son **solo las instaladas de verdad** (`waydroid app list`), sin las de sistema (`com.android.*`, `org.lineageos.*`…); `config/apps.json` solo les da nombre/ícono. Si la sesión de Waydroid está apagada se usa la última lista conocida, o se agrega `{"aviso":"waydroid-detenido"}` si no hay ninguna.
+- `archivos <carpeta>` → `{"carpeta":"...","padre":"...","items":[{"nombre":"...","ruta":"...","tipo":"carpeta|video|audio|imagen|apk|otro","tamano":123,"modificado":1733420000}]}`.
 - `recientes` → mezcla de juegos/apps/archivos usados, mismo formato con campo `tipo`.
 - `sistema` → `{"pantalla":{"salida":"HDMI-A-1","modo":"2560x1440@60","modos":["..."]},"audio":{"volumen":0.4,"silencio":false,"salida":"..."},"mando":{"conectado":true,"bateria":80}}`.
 - `fijados` → lee `config/fijados.json`.
@@ -39,6 +39,8 @@ Botones: `up down left right a b x y lb rb lt rt l3 r3 start select home back_l 
 - `abrir juego <id>` / `abrir app <origen> <id>` / `abrir archivo <ruta>` (videos con mpv a pantalla completa en la TV).
 - `cerrar` (cierra lo que esté abierto en primer plano en la TV).
 - `volumen <0..1>` / `volumen +0.05` / `volumen -0.05` / `silencio`.
+- `instalar apk <ruta>` → si la sesión de Waydroid no corre la arranca (`waydroid session start`, espera hasta ~60 s a que responda), corre `waydroid app install <ruta>` y responde `{"ok":true,"paquete":"org.algo","nombre":"..."}` comparando `waydroid app list` antes/después; si no aparece un paquete nuevo (ya estaba instalada) `{"ok":true,"paquete":null,"aviso":"sin-paquete-nuevo"}`. Errores: `waydroid-no-instalado`, `no es un APK`, `no existe el archivo`, el mensaje de Waydroid.
+- `abrir app android <paquete>` también sirve para apps instaladas que no están en `config/apps.json`.
 - `pantalla <modo>` (aplica con hyprctl a la salida de la TV; **no ejecutar en pruebas**, usar `--simular`).
 - Todas aceptan `--simular`: imprimen lo que harían sin hacerlo.
 

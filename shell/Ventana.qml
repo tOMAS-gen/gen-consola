@@ -106,8 +106,10 @@ PanelWindow {
 
     PistasBotones {
         anchors { right: parent.right; bottom: parent.bottom; rightMargin: 2.5 * Tema.u; bottomMargin: 1.6 * Tema.u }
+        visible: !Estado.dialogo
         pistas: Estado.enLateral ? [["A", "Entrar"], ["LB RB", "Sección"], ["⌂", "Menú"]] : (w.actual ? w.actual.pistas : [])
     }
 
+    Dialogo {}
     Aviso {}
 }

@@ -95,7 +95,10 @@ Capturas en `docs/capturas/` (tomadas con `grim -o HDMI-A-1 -s 0.5`, backend rea
   completados con las portadas del catálogo). Un fijado de carpeta abre Archivos en esa carpeta.
 - **Juegos**: grilla de portadas 600×900, 7 columnas, se desplaza sola; detalle del enfocado arriba.
 - **Aplicaciones**: fila «Programas» (escritorio/web) y fila «Android»; sin Waydroid muestra el aviso.
-- **Archivos**: carpetas de video a la izquierda, contenido a la derecha; A abre videos (mpv vía backend).
+- **Archivos**: carpetas de video a la izquierda, contenido a la derecha; A abre videos (mpv vía backend)
+  o, sobre un `.apk`, abre el diálogo «¿Instalar…?» (`componentes/Dialogo.qml`): A Instalar / B Cancelar →
+  progreso → «Instalada» (A la abre) o el error. Al terminar se refresca Aplicaciones.
+  `CONSOLA_CARPETAS="~/a:~/b"` reemplaza las carpetas para probar.
 - **Sistema**: Pantalla (resolución/frecuencia, solo se aplica con «Aplicar»), Sonido (volumen ‹›,
   silencio), Mando, Android, Volver al escritorio.
 - **Menú Home**: en curso, volumen, volver al inicio, cerrar juego, sistema, salir del modo.
