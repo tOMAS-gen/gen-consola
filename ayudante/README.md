@@ -56,8 +56,8 @@ Salida de ejemplo:
 |---|---|---|
 | A | `BTN_SOUTH` 0x130 | `a` |
 | B | `BTN_EAST` 0x131 | `b` |
-| X | `BTN_WEST` 0x134 | `x` |
-| Y | `BTN_NORTH` 0x133 | `y` |
+| X | `BTN_X` (= `BTN_NORTH`) 0x133 | `x` |
+| Y | `BTN_Y` (= `BTN_WEST`) 0x134 | `y` |
 | LB / RB | `BTN_TL` 0x136 / `BTN_TR` 0x137 | `lb` / `rb` |
 | LT / RT | `ABS_Z` / `ABS_RZ` (o `BTN_TL2` 0x138 / `BTN_TR2` 0x139) | `lt` / `rt` |
 | Select (⧉, vista) | `BTN_SELECT` 0x13a | `select` |
@@ -71,8 +71,8 @@ Salida de ejemplo:
 ### Prueba con el mando real y Steam abierto (5/12/2026, integración)
 
 Con `python3 ayudante/mando.py --crudo` y Tomi apretando cada botón: llegan A, B, X, Y,
-LB, RB, LT, RT (analógicos), Select, Start, Home, L3 y la cruceta/stick. **X llega como
-0x134 e Y como 0x133** (al revés de lo que se suponía; corregido). Steam abre el mismo
+LB, RB, LT, RT (analógicos), Select, Start, Home, L3 y la cruceta/stick. El X físico llega
+como 0x133 (`BTN_X`) y el Y como 0x134 (`BTN_Y`), confirmado por Tomi en la consola. Steam abre el mismo
 `event` sin `EVIOCGRAB` (se comprobó tomando y soltando el grab) y, con «Steam Input para
 controles de Xbox» desactivado, no crea «Steam Virtual Gamepad»: la consola ve todo.
 En la PC hay **dos** receptores 8BitDo (USB 1-8 y 1-9); antes solo se abría el primero por

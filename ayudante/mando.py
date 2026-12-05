@@ -75,13 +75,14 @@ ABS_HAT0X = 0x10
 ABS_HAT0Y = 0x11
 
 # Mapeo de teclas evdev -> nombre del contrato.
-# Con el receptor 8BitDo Ultimate 2C (xpad) se verificó con el mando real
-# (5/12/2026): el botón X llega como BTN_WEST(0x134) y el Y como BTN_NORTH(0x133).
+# Con el driver xpad (receptor 8BitDo en modo X-input) el botón X físico llega
+# como 0x133 (BTN_X, alias BTN_NORTH) y el Y como 0x134 (BTN_Y, alias BTN_WEST).
+# Verificado con el mando real (5/12/2026). No guiarse por los alias NORTH/WEST.
 MAPA_BOTONES = {
     BTN_SOUTH: "a",
     BTN_EAST: "b",
-    BTN_WEST: "x",
-    BTN_NORTH: "y",
+    BTN_NORTH: "x",
+    BTN_WEST: "y",
     BTN_TL: "lb",
     BTN_TR: "rb",
     BTN_TL2: "lt",

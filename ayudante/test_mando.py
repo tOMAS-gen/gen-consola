@@ -47,8 +47,8 @@ class TestDecodificar(unittest.TestCase):
 class TestBotones(unittest.TestCase):
     def test_todos_los_botones(self):
         esperado = {
-            mando.BTN_SOUTH: "a", mando.BTN_EAST: "b", mando.BTN_WEST: "x",
-            mando.BTN_NORTH: "y", mando.BTN_TL: "lb", mando.BTN_TR: "rb",
+            mando.BTN_SOUTH: "a", mando.BTN_EAST: "b", mando.BTN_NORTH: "x",
+            mando.BTN_WEST: "y", mando.BTN_TL: "lb", mando.BTN_TR: "rb",
             mando.BTN_TL2: "lt", mando.BTN_TR2: "rt", mando.BTN_THUMBL: "l3",
             mando.BTN_THUMBR: "r3", mando.BTN_START: "start",
             mando.BTN_SELECT: "select", mando.BTN_MODE: "home",
