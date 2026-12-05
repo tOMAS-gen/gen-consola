@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Bocetos Modo Entretenimiento</title>
+<style>
+body{margin:0;padding:16px;background:var(--background,#120a06);color:var(--foreground,#eee);font-family:var(--font-sans,system-ui,sans-serif)}
+h2{font-size:15px;margin:22px 0 4px}
+p.n{margin:0 0 10px;font-size:13px;color:var(--muted-foreground,#999);max-width:760px}
+.tv{--b0:#140A05;--b1:#211C19;--b2:#2C211B;--ac:#FFAD66;--em:#C3561D;--au:#F3AA3D;--tx:#F6EADF;--tn:rgba(246,234,223,.62);
+ container-type:inline-size;position:relative;aspect-ratio:16/9;max-width:900px;border-radius:12px;overflow:hidden;background:var(--b0);color:var(--tx);
+ font-family:"Adwaita Sans",Cantarell,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.08);margin-bottom:6px}
+.bg{position:absolute;inset:0;background:url(fondo.jpg) center/cover}
+.abs{position:absolute}
+.clock{font-size:1.8cqw;color:var(--tn)}
+.pill{display:inline-flex;align-items:center;gap:.6cqw;padding:.5cqw 1.3cqw;border-radius:99px;font-size:1.6cqw}
+.card{border-radius:1.2cqw;background:rgba(255,255,255,.07);position:relative;overflow:hidden;flex:none}
+.foc{outline:.3cqw solid var(--ac);outline-offset:.3cqw;box-shadow:0 0 3cqw rgba(255,173,102,.45)}
+.lbl{position:absolute;left:.9cqw;bottom:.7cqw;font-size:1.4cqw;font-weight:600}
+.row{display:flex;gap:1.3cqw}
+.rt{font-size:1.6cqw;font-weight:600;margin:0 0 1cqw;color:var(--tn)}
+.hint{position:absolute;bottom:1.6cqw;right:2.5cqw;display:flex;gap:2cqw;font-size:1.3cqw;color:var(--tn)}
+.k{display:inline-grid;place-items:center;width:2cqw;height:2cqw;border-radius:50%;background:rgba(255,255,255,.14);font-weight:700;font-size:1.1cqw;margin-right:.5cqw;color:var(--tx)}
+.g1{background:linear-gradient(135deg,#C3561D,#582912)}.g2{background:linear-gradient(135deg,#F3AA3D,#9D5626)}
+.g3{background:linear-gradient(135deg,#6D4B29,#2C211B)}.g4{background:linear-gradient(135deg,#9D5626,#3a1a0c)}
+.g5{background:linear-gradient(135deg,#725F45,#211C19)}.g6{background:linear-gradient(135deg,#8a2f12,#2a0f06)}
+.ic{display:grid;place-items:center;font-weight:800;color:rgba(255,255,255,.9)}
+</style></head><body>
+
+<h2>Estilo A · «Brasa» (inspirado en Android TV / Google TV)</h2>
+<p class="n">Arriba las pestañas, un destacado grande con tu fondo y abajo filas que se recorren con el mando. Es el más parecido a una tele.</p>
+<div class="tv">
+ <div class="bg" style="opacity:.9"></div>
+ <div class="abs" style="inset:0;background:linear-gradient(90deg,rgba(20,10,5,.95) 0%,rgba(20,10,5,.55) 45%,rgba(20,10,5,.1) 70%),linear-gradient(0deg,#140A05 30%,transparent 62%)"></div>
+ <div class="abs" style="top:2.2cqw;left:3cqw;right:3cqw;display:flex;align-items:center;gap:1cqw">
+  <span class="pill" style="background:var(--ac);color:#211C19;font-weight:700">Inicio</span>
+  <span class="pill">Juegos</span><span class="pill">Aplicaciones</span><span class="pill">Archivos</span><span class="pill">Sistema</span>
+  <span style="flex:1"></span><span class="clock">🔊 40%&nbsp;&nbsp;🎮 80%&nbsp;&nbsp;21:45</span>
+ </div>
+ <div class="abs" style="top:9cqw;left:3cqw;width:40cqw">
+  <div style="font-size:1.4cqw;color:var(--ac);font-weight:700;letter-spacing:.1cqw">CONTINUAR</div>
+  <div style="font-size:4cqw;font-weight:800;line-height:1.05;margin:.6cqw 0">Counter-Strike 2</div>
+  <div style="font-size:1.5cqw;color:var(--tn)">Última vez: hace 2 horas · Steam</div>
+  <div style="margin-top:1.6cqw;display:flex;gap:1cqw"><span class="pill foc" style="background:var(--ac);color:#211C19;font-weight:700">▶ Jugar</span><span class="pill" style="background:rgba(255,255,255,.12)">Detalles</span></div>
+ </div>
+ <div class="abs" style="left:3cqw;right:0;bottom:4.5cqw">
+  <div class="rt">Aplicaciones</div>
+  <div class="row">
+   <div class="card g1 ic" style="width:15cqw;height:8.5cqw;font-size:2cqw">DirecTV GO</div>
+   <div class="card g6 ic" style="width:15cqw;height:8.5cqw;font-size:2cqw">YouTube</div>
+   <div class="card g2 ic" style="width:15cqw;height:8.5cqw;font-size:2cqw">Películas</div>
+   <div class="card g4 ic" style="width:15cqw;height:8.5cqw;font-size:2cqw">Spotify</div>
+   <div class="card g3 ic" style="width:15cqw;height:8.5cqw;font-size:2cqw">App Android</div>
+   <div class="card g5 ic" style="width:15cqw;height:8.5cqw;font-size:2cqw">+</div>
+  </div>
+ </div>
+ <div class="hint"><span><b class="k">A</b>Abrir</span><span><b class="k">B</b>Atrás</span><span><b class="k">⌂</b>Menú</span></div>
+</div>
+
+<h2>Estilo B · «Forja» (inspirado en Xbox)</h2>
+<p class="n">Barra lateral con iconos y una grilla de mosaicos grandes y chicos. Ves más cosas a la vez; es más “consola”.</p>
+<div class="tv">
+ <div class="bg" style="filter:blur(1.5cqw) brightness(.45);transform:scale(1.1)"></div>
+ <div class="abs" style="left:0;top:0;bottom:0;width:7cqw;background:rgba(20,10,5,.75);display:flex;flex-direction:column;align-items:center;gap:2.4cqw;padding-top:3cqw;font-size:2.2cqw">
+  <span style="color:var(--ac)">⌂</span><span>🎮</span><span>▦</span><span>📁</span><span>⚙</span>
+  <span style="flex:1"></span><span style="font-size:1.4cqw;color:var(--tn);margin-bottom:2cqw">21:45</span>
+ </div>
+ <div class="abs" style="left:10cqw;top:3cqw;font-size:2.6cqw;font-weight:800">Hola, Tomi</div>
+ <div class="abs" style="left:10cqw;top:8cqw;right:3cqw;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;grid-template-rows:12cqw 12cqw;gap:1.3cqw">
+  <div class="card foc" style="grid-row:span 2"><div class="bg" style="opacity:.95"></div><div class="abs" style="inset:0;background:linear-gradient(0deg,rgba(0,0,0,.75),transparent 55%)"></div>
+   <div class="lbl" style="font-size:2.2cqw">Counter-Strike 2<div style="font-size:1.3cqw;font-weight:400;color:var(--tn)">Continuar · Steam</div></div></div>
+  <div class="card g1"><span class="lbl">DirecTV GO</span></div>
+  <div class="card g2"><span class="lbl">Elden Ring</span></div>
+  <div class="card g4"><span class="lbl">YouTube</span></div>
+  <div class="card g3"><span class="lbl">Mis juegos</span></div>
+  <div class="card g6"><span class="lbl">Película.mkv</span></div>
+  <div class="card g5"><span class="lbl">Sistema</span></div>
+ </div>
+ <div class="abs" style="left:10cqw;right:3cqw;bottom:5cqw"><div class="rt">Fijados</div>
+  <div class="row">
+   <div class="card g2" style="width:7cqw;height:7cqw"></div><div class="card g1" style="width:7cqw;height:7cqw"></div><div class="card g4" style="width:7cqw;height:7cqw"></div>
+   <div class="card g3" style="width:7cqw;height:7cqw"></div><div class="card g6" style="width:7cqw;height:7cqw"></div><div class="card g5" style="width:7cqw;height:7cqw"></div>
+  </div></div>
+ <div class="hint"><span><b class="k">A</b>Abrir</span><span><b class="k">Y</b>Opciones</span><span><b class="k">⌂</b>Menú</span></div>
+</div>
+
+<h2>Estilo C · «Ceniza» (carrusel centrado, minimalista)</h2>
+<p class="n">Una sola fila de iconos; el fondo cambia según lo que tenés elegido. Muy limpio y cinematográfico, ideal para la tele.</p>
+<div class="tv">
+ <div class="bg"></div>
+ <div class="abs" style="inset:0;background:linear-gradient(0deg,rgba(20,10,5,.92) 8%,rgba(20,10,5,.15) 55%,rgba(20,10,5,.6))"></div>
+ <div class="abs" style="top:2.2cqw;left:3cqw;right:3cqw;display:flex;gap:3cqw;font-size:1.7cqw;color:var(--tn)">
+  <b style="color:var(--tx);border-bottom:.3cqw solid var(--ac);padding-bottom:.4cqw">Juegos</b><span>Aplicaciones</span><span>Archivos</span><span>Sistema</span><span style="flex:1"></span><span>🔊 40% · 21:45</span>
+ </div>
+ <div class="abs" style="top:8cqw;left:3cqw;right:3cqw;display:flex;align-items:center;gap:1.4cqw">
+  <div class="card foc g1 ic" style="width:11cqw;height:11cqw;font-size:3cqw">CS2</div>
+  <div class="card g2 ic" style="width:7cqw;height:7cqw;font-size:1.8cqw">ER</div>
+  <div class="card g4 ic" style="width:7cqw;height:7cqw;font-size:1.8cqw">RL</div>
+  <div class="card g3 ic" style="width:7cqw;height:7cqw;font-size:1.8cqw">HK</div>
+  <div class="card g6 ic" style="width:7cqw;height:7cqw;font-size:1.8cqw">F1</div>
+  <div class="card g5 ic" style="width:7cqw;height:7cqw;font-size:1.8cqw">▦</div>
+ </div>
+ <div class="abs" style="left:3cqw;bottom:6cqw;width:50cqw">
+  <div style="font-size:4.2cqw;font-weight:800">Counter-Strike 2</div>
+  <div style="font-size:1.5cqw;color:var(--tn);margin:.4cqw 0 1.5cqw">42 h jugadas · última vez hace 2 horas</div>
+  <span class="pill foc" style="background:var(--ac);color:#211C19;font-weight:700">▶ Jugar</span>
+ </div>
+ <div class="hint"><span><b class="k">A</b>Jugar</span><span><b class="k">⌂</b>Menú</span></div>
+</div>
+
+<h2>Pantalla «Sistema» (vale para cualquiera de los tres)</h2>
+<p class="n">Configuración pensada para el mando: pantalla, sonido, mando, red y energía.</p>
+<div class="tv">
+ <div class="bg" style="filter:blur(2cqw) brightness(.3);transform:scale(1.1)"></div>
+ <div class="abs" style="left:3cqw;top:3cqw;font-size:3cqw;font-weight:800">Sistema</div>
+ <div class="abs" style="left:3cqw;top:9cqw;width:24cqw;display:flex;flex-direction:column;gap:.8cqw;font-size:1.7cqw">
+  <div class="pill foc" style="background:var(--ac);color:#211C19;font-weight:700;border-radius:1cqw">🖥 Pantalla</div>
+  <div class="pill" style="border-radius:1cqw">🔊 Sonido</div><div class="pill" style="border-radius:1cqw">🎮 Mando</div>
+  <div class="pill" style="border-radius:1cqw">📶 Red</div><div class="pill" style="border-radius:1cqw">🤖 Android</div>
+  <div class="pill" style="border-radius:1cqw">⏻ Energía</div><div class="pill" style="border-radius:1cqw">↩ Volver al escritorio</div>
+ </div>
+ <div class="abs" style="left:30cqw;top:9cqw;right:3cqw;display:flex;flex-direction:column;gap:1cqw;font-size:1.6cqw">
+  <div class="card" style="padding:1.4cqw 1.8cqw;display:flex;justify-content:space-between"><span>Resolución</span><b style="color:var(--ac)">‹ 2560 × 1440 ›</b></div>
+  <div class="card" style="padding:1.4cqw 1.8cqw;display:flex;justify-content:space-between"><span>Frecuencia</span><b>‹ 60 Hz ›</b></div>
+  <div class="card" style="padding:1.4cqw 1.8cqw;display:flex;justify-content:space-between"><span>Escala de la interfaz</span><b>‹ 125 % ›</b></div>
+  <div class="card" style="padding:1.4cqw 1.8cqw;display:flex;justify-content:space-between"><span>HDR</span><b style="color:var(--tn)">Apagado</b></div>
+  <div class="card" style="padding:1.4cqw 1.8cqw;display:flex;justify-content:space-between"><span>Pantalla de juegos</span><b>Samsung (TV)</b></div>
+ </div>
+ <div class="hint"><span><b class="k">◀▶</b>Cambiar</span><span><b class="k">B</b>Atrás</span></div>
+</div>
+
+<h2>Menú del botón Home (encima de lo que esté abierto)</h2>
+<p class="n">Aparece al apretar el botón del medio, sin cerrar el juego o la película.</p>
+<div class="tv">
+ <div class="bg" style="filter:brightness(.4)"></div>
+ <div class="abs" style="left:0;top:0;bottom:0;width:30cqw;background:rgba(33,28,25,.94);border-right:.2cqw solid rgba(255,173,102,.35);padding:3cqw 2.5cqw;box-sizing:border-box;display:flex;flex-direction:column;gap:1cqw;font-size:1.7cqw">
+  <div style="color:var(--tn);font-size:1.3cqw">En curso</div>
+  <div style="font-size:2.2cqw;font-weight:800;margin-bottom:1cqw">Counter-Strike 2</div>
+  <div class="card" style="padding:1.2cqw 1.4cqw">🔊 Volumen<div style="margin-top:.8cqw;height:.7cqw;border-radius:1cqw;background:rgba(255,255,255,.15)"><div style="width:40%;height:100%;border-radius:1cqw;background:var(--ac)"></div></div></div>
+  <div class="pill foc" style="background:var(--ac);color:#211C19;font-weight:700;border-radius:1cqw">⌂ Volver al inicio</div>
+  <div class="pill" style="border-radius:1cqw">✕ Cerrar juego</div>
+  <div class="pill" style="border-radius:1cqw">⚙ Sistema</div>
+  <div class="pill" style="border-radius:1cqw">⏻ Salir del modo</div>
+  <span style="flex:1"></span><div style="font-size:1.3cqw;color:var(--tn)">🎮 8BitDo · 80% &nbsp; 21:45</div>
+ </div>
+</div>
+</body></html>
