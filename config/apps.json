@@ -1,0 +1,9 @@
+[
+  {"origen": "web", "id": "youtube", "nombre": "YouTube", "url": "https://www.youtube.com/tv", "icono": null},
+  {"origen": "web", "id": "netflix", "nombre": "Netflix", "url": "https://www.netflix.com", "icono": null},
+  {"origen": "web", "id": "disney", "nombre": "Disney+", "url": "https://www.disneyplus.com", "icono": null},
+  {"origen": "desktop", "id": "com.google.Chrome"},
+  {"origen": "desktop", "id": "com.discordapp.Discord"},
+  {"origen": "desktop", "id": "steam", "nombre": "Steam (Big Picture)", "comando": ["steam", "steam://open/bigpicture"]},
+  {"origen": "android", "id": "com.netflix.mediaclient", "nombre": "Netflix (Android)"}
+]

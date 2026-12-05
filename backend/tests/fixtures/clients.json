@@ -1,0 +1,32 @@
+[
+ {
+  "address": "0xaaa",
+  "workspace": {
+   "id": 3
+  },
+  "class": "chrome",
+  "title": "otra",
+  "focusHistoryID": 0,
+  "mapped": true
+ },
+ {
+  "address": "0xbbb",
+  "workspace": {
+   "id": 1
+  },
+  "class": "mpv",
+  "title": "peli.mkv",
+  "focusHistoryID": 1,
+  "mapped": true
+ },
+ {
+  "address": "0xccc",
+  "workspace": {
+   "id": 1
+  },
+  "class": "steam",
+  "title": "Steam",
+  "focusHistoryID": 4,
+  "mapped": true
+ }
+]

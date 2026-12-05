@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Acciones del modo consola (contrato sección 3).
+
+Uso: python3 backend/accion.py [--simular] <comando> [args]
+  abrir juego <id> | abrir app <origen> <id> | abrir archivo <ruta>
+  cerrar | volumen <0..1|+0.05|-0.05> | silencio | pantalla <modo>
+Responde {"ok": true} o {"ok": false, "error": "..."}.
+Con --simular responde {"ok": true, "simulado": true, "comandos": [...]} sin ejecutar nada.
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import datos  # noqa: E402
+from comun import dir_config, ejecutar, imprimir, leer_json, preferencias, registrar_uso  # noqa: E402
+
+
+class ErrorAccion(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- lanzar
+def en_tv(cmd, prefs, pantalla_completa=True):
+    """Envuelve un comando para que Hyprland abra su ventana en la TV."""
+    if not shutil.which("hyprctl"):
+        return cmd
+    reglas = f"monitor {prefs['salida_tv']}" + ("; fullscreen" if pantalla_completa else "")
+    return ["hyprctl", "dispatch", "exec", f"[{reglas}] {shlex.join(cmd)}"]
+
+
+def correr(cmds, simular, desacoplar=False):
+    """Ejecuta (o simula) una lista de comandos. Devuelve la respuesta JSON."""
+    if simular:
+        return {"ok": True, "simulado": True, "comandos": cmds}
+    for cmd in cmds:
+        try:
+            if desacoplar and cmd[0] != "hyprctl":
+                subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+                continue
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ErrorAccion(f"falló {cmd[0]}: {e}")
+        salida = (r.stdout + r.stderr).strip()
+        # hyprctl devuelve 0 aunque falle; responde "ok" si salió bien.
+        if r.returncode != 0 or (cmd[0] == "hyprctl" and salida and salida != "ok"):
+            raise ErrorAccion(f"falló {shlex.join(cmd)}: {salida[:200]}")
+    return {"ok": True}
+
+
+def comando_navegador(url):
+    if os.path.exists("/var/lib/flatpak/exports/bin/com.google.Chrome") or \
+            os.path.exists(os.path.expanduser("~/.local/share/flatpak/exports/bin/com.google.Chrome")):
+        return ["flatpak", "run", "com.google.Chrome", f"--app={url}", "--start-fullscreen"]
+    for b in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"):
+        if shutil.which(b):
+            return [b, f"--app={url}", "--start-fullscreen"]
+    return ["xdg-open", url]
+
+
+def abrir_juego(appid, prefs, simular):
+    if not re.fullmatch(r"\d+", appid):
+        raise ErrorAccion(f"id de juego inválido: {appid}")
+    res = correr([["steam", f"steam://rungameid/{appid}"]], simular, desacoplar=True)
+    if not simular:
+        j = next((j for j in datos.juegos() if j["id"] == appid), {})
+        registrar_uso("juego", id=appid, origen="steam", nombre=j.get("nombre", appid),
+                      portada=j.get("portada"), heroe=j.get("heroe"))
+    return res
+
+
+def abrir_app(origen, app_id, prefs, simular):
+    curadas = leer_json(dir_config() / "apps.json", [])
+    entrada = next((a for a in curadas if a.get("origen") == origen and a.get("id") == app_id), None)
+    if entrada is None:
+        raise ErrorAccion(f"app no está en config/apps.json: {origen} {app_id}")
+    if entrada.get("comando"):
+        cmd = list(entrada["comando"])
+    elif origen == "desktop":
+        if not datos.buscar_desktop(app_id):
+            raise ErrorAccion(f"no se encontró {app_id}.desktop")
+        cmd = ["gtk-launch", app_id]
+    elif origen == "web":
+        if not entrada.get("url"):
+            raise ErrorAccion(f"la app web {app_id} no tiene url")
+        cmd = comando_navegador(entrada["url"])
+    elif origen == "android":
+        if not datos.waydroid_instalado():
+            raise ErrorAccion("waydroid-no-instalado")
+        cmd = ["waydroid", "app", "launch", app_id]
+    else:
+        raise ErrorAccion(f"origen desconocido: {origen}")
+    res = correr([en_tv(cmd, prefs)], simular, desacoplar=True)
+    if not simular:
+        registrar_uso("app", id=app_id, origen=origen, nombre=entrada.get("nombre", app_id))
+    return res
+
+
+def abrir_archivo(ruta, prefs, simular):
+    p = Path(ruta).expanduser().resolve()
+    if not p.is_file():
+        raise ErrorAccion(f"no existe el archivo: {ruta}")
+    tipo = datos.tipo_archivo(p.name)
+    if tipo in ("video", "audio") and shutil.which("mpv"):
+        cmd = ["mpv", "--fs", f"--fs-screen-name={prefs['salida_tv']}", str(p)]
+    elif tipo in ("video", "audio") and shutil.which("vlc"):
+        cmd = ["vlc", "--fullscreen", str(p)]
+    else:
+        cmd = ["xdg-open", str(p)]
+    res = correr([en_tv(cmd, prefs, pantalla_completa=tipo in ("video", "imagen"))],
+                 simular, desacoplar=True)
+    if not simular:
+        registrar_uso("archivo", nombre=p.name, ruta=str(p), tipo_archivo=tipo)
+    return res
+
+
+# ---------------------------------------------------------------- cerrar
+def ventana_en_tv(prefs):
+    """Dirección de la ventana con foco más reciente en el workspace de la TV."""
+    try:
+        monitores = json.loads(ejecutar(["hyprctl", "-j", "monitors"]) or "[]")
+        clientes = json.loads(ejecutar(["hyprctl", "-j", "clients"]) or "[]")
+    except ValueError:
+        return None
+    tv = next((m for m in monitores if m.get("name") == prefs["salida_tv"]), None)
+    if not tv:
+        return None
+    ws = tv["activeWorkspace"]["id"]
+    candidatas = [c for c in clientes
+                  if c.get("workspace", {}).get("id") == ws and c.get("mapped", True)]
+    candidatas.sort(key=lambda c: c.get("focusHistoryID", 99))
+    return candidatas[0] if candidatas else None
+
+
+def cerrar(prefs, simular):
+    v = ventana_en_tv(prefs)
+    if not v:
+        raise ErrorAccion("no hay nada abierto en la TV")
+    res = correr([["hyprctl", "dispatch", "closewindow", f"address:{v['address']}"]], simular)
+    res["ventana"] = {"clase": v.get("class"), "titulo": v.get("title")}
+    return res
+
+
+# ---------------------------------------------------------------- audio
+def valor_volumen(arg):
+    m = re.fullmatch(r"([+-]?)(\d*\.?\d+)", arg or "")
+    if not m:
+        raise ErrorAccion(f"volumen inválido: {arg}")
+    signo, num = m.group(1), float(m.group(2))
+    if not signo and not 0 <= num <= 1:
+        raise ErrorAccion("el volumen absoluto va de 0 a 1")
+    if signo:
+        return f"{num:g}{signo}"  # formato wpctl: 0.05+ / 0.05-
+    return f"{num:g}"
+
+
+def volumen(arg, prefs, simular):
+    valor = valor_volumen(arg)
+    sid, _ = datos.sink_tv(prefs)
+    if sid is None:
+        raise ErrorAccion("no se encontró la salida de audio de la TV")
+    return correr([["wpctl", "set-volume", "-l", "1.0", str(sid), valor]], simular)
+
+
+def silencio(prefs, simular):
+    sid, _ = datos.sink_tv(prefs)
+    if sid is None:
+        raise ErrorAccion("no se encontró la salida de audio de la TV")
+    return correr([["wpctl", "set-mute", str(sid), "toggle"]], simular)
+
+
+# ---------------------------------------------------------------- pantalla
+def pantalla(modo, prefs, simular):
+    info = datos.pantalla(prefs)
+    if not info["conectada"]:
+        raise ErrorAccion(f"la salida {prefs['salida_tv']} no está conectada")
+    if modo not in info["modos"]:
+        raise ErrorAccion(f"modo no soportado por la TV: {modo}")
+    try:
+        mon = next(m for m in json.loads(ejecutar(["hyprctl", "-j", "monitors"]) or "[]")
+                   if m.get("name") == prefs["salida_tv"])
+        pos, escala = f"{mon['x']}x{mon['y']}", str(mon["scale"])
+    except (StopIteration, ValueError, KeyError):
+        pos, escala = "auto", "1"
+    regla = f"{prefs['salida_tv']},{modo},{pos},{escala}"
+    return correr([["hyprctl", "keyword", "monitor", regla]], simular)
+
+
+# ---------------------------------------------------------------- main
+def ejecutar_accion(args, simular):
+    prefs = preferencias()
+    if not args:
+        raise ErrorAccion("falta el comando")
+    cmd, resto = args[0], args[1:]
+    if cmd == "abrir":
+        if len(resto) >= 2 and resto[0] == "juego":
+            return abrir_juego(resto[1], prefs, simular)
+        if len(resto) >= 3 and resto[0] == "app":
+            return abrir_app(resto[1], resto[2], prefs, simular)
+        if len(resto) >= 2 and resto[0] == "archivo":
+            return abrir_archivo(" ".join(resto[1:]), prefs, simular)
+        raise ErrorAccion("uso: abrir juego <id> | abrir app <origen> <id> | abrir archivo <ruta>")
+    if cmd == "cerrar":
+        return cerrar(prefs, simular)
+    if cmd == "volumen" and len(resto) == 1:
+        return volumen(resto[0], prefs, simular)
+    if cmd == "silencio":
+        return silencio(prefs, simular)
+    if cmd == "pantalla" and len(resto) == 1:
+        return pantalla(resto[0], prefs, simular)
+    raise ErrorAccion(f"comando desconocido o argumentos inválidos: {' '.join(args)}")
+
+
+def main(argv):
+    simular = "--simular" in argv
+    args = [a for a in argv if a != "--simular"]
+    try:
+        imprimir(ejecutar_accion(args, simular))
+    except ErrorAccion as e:
+        imprimir({"ok": False, "error": str(e)}, 1)
+    except Exception as e:  # noqa: BLE001 — siempre responder JSON
+        imprimir({"ok": False, "error": f"inesperado: {e}"}, 1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

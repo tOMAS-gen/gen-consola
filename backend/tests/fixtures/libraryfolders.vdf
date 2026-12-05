@@ -1,0 +1,24 @@
+"libraryfolders"
+{
+	"0"
+	{
+		"path"		"__RAIZ__"
+		"apps"
+		{
+			"730"		"1"
+			"1493710"		"1"
+		}
+	}
+	"1"
+	{
+		"path"		"__RAIZ__/biblio2"
+		"apps"
+		{
+			"1971870"		"1"
+		}
+	}
+	"2"
+	{
+		"path"		"/ruta/que/no/existe"
+	}
+}
