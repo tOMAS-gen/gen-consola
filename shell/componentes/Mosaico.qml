@@ -13,6 +13,7 @@ Item {
     property bool enfocado: false
     property string imagen: item ? (item.imagen || "") : ""
     property bool etiqueta: true
+    property bool estiloAplicacion: false
     property bool etiquetaGrande: false
     property bool iconoCentral: !imagen
     property real radio: Tema.radio
@@ -30,7 +31,11 @@ Item {
         radius: m.radio
         clip: true
         readonly property var deg: Tema.degradadoDe(m.item ? m.item.nombre : "")
-        gradient: Gradient {
+        color: m.enfocado ? Tema.seleccion : Tema.fondoPanel
+        Behavior on color { ColorAnimation { duration: Tema.animRapida } }
+        gradient: m.estiloAplicacion ? null : portada
+        Gradient {
+            id: portada
             orientation: Gradient.Vertical
             GradientStop { position: 0; color: caja.deg[0] }
             GradientStop { position: 1; color: caja.deg[1] }
@@ -51,11 +56,19 @@ Item {
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Tema.animLenta } }
         }
+        Rectangle {
+            anchors.centerIn: logo
+            width: 4.5 * Tema.u; height: width; radius: width / 2
+            visible: m.estiloAplicacion && foto.status !== Image.Ready
+            color: m.enfocado ? Tema.botonHover : Tema.boton
+            Behavior on color { ColorAnimation { duration: Tema.animRapida } }
+        }
         Image {   // logo/ícono de app (centrado, sobre el degradado)
             id: logo
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: m.etiqueta ? -0.8 * Tema.u : 0
-            width: Math.min(m.width, m.height) * 0.42; height: width
+            anchors.verticalCenterOffset: m.estiloAplicacion ? -1.5 * Tema.u : m.etiqueta ? -0.8 * Tema.u : 0
+            width: m.estiloAplicacion ? 2.9 * Tema.u : Math.min(m.width, m.height) * 0.42
+            height: width
             source: m.item && m.item.logo && foto.status !== Image.Ready ? "file://" + m.item.logo : ""
             sourceSize: Qt.size(width * 2, height * 2)
             fillMode: Image.PreserveAspectFit
@@ -63,10 +76,10 @@ Item {
         }
         Icono {
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: m.etiqueta ? -0.8 * Tema.u : 0
+            anchors.verticalCenterOffset: m.estiloAplicacion ? -1.5 * Tema.u : m.etiqueta ? -0.8 * Tema.u : 0
             visible: m.iconoCentral && foto.status !== Image.Ready && logo.status !== Image.Ready
             nombre: m.item ? (m.item.icono || "") : ""
-            tam: Math.min(m.width, m.height) / Tema.u * 0.32
+            tam: m.estiloAplicacion ? 2.4 : Math.min(m.width, m.height) / Tema.u * 0.32
             color: Tema.texto
         }
         Rectangle {   // sombreado para que se lea la etiqueta
@@ -83,7 +96,10 @@ Item {
             Texto {
                 width: parent.width
                 text: m.item ? m.item.nombre : ""
-                tam: m.etiquetaGrande ? 2.2 : 1.4
+                tam: m.etiquetaGrande ? 2.2 : m.estiloAplicacion ? 1.5 : 1.4
+                wrapMode: m.estiloAplicacion ? Text.WordWrap : Text.NoWrap
+                maximumLineCount: m.estiloAplicacion ? 2 : 1
+                horizontalAlignment: m.estiloAplicacion ? Text.AlignHCenter : Text.AlignLeft
                 font.weight: m.etiquetaGrande ? Font.Bold : Font.DemiBold
             }
             Texto {

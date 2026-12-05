@@ -9,6 +9,7 @@ Item {
     property string texto: ""
     property string detalle: ""            // texto a la derecha (opcional)
     property bool enfocado: false
+    property bool conFondo: false
     property bool seleccionado: false      // elegido pero sin foco (p. ej. categoría abierta)
     property real radio: Tema.radioChico
     signal activado()
@@ -22,8 +23,8 @@ Item {
         radius: p.radio
         color: p.enfocado || p.seleccionado
             ? (area.containsMouse ? Tema.seleccionHover : Tema.seleccion)
-            : (area.containsMouse ? Tema.resalte : "transparent")
-        border.color: p.seleccionado ? Tema.borde : "transparent"
+            : (area.containsMouse ? Tema.resalte : p.conFondo ? Tema.tarjeta : "transparent")
+        border.color: p.seleccionado || p.conFondo ? Tema.borde : "transparent"
         Behavior on color { ColorAnimation { duration: Tema.animRapida } }
     }
     Row {

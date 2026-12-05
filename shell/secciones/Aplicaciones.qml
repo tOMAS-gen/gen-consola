@@ -43,7 +43,7 @@ Item {
     Column {
         x: Tema.margenContenido; y: 9 * Tema.u
         width: parent.width - x - Tema.margenDerecho
-        spacing: 3 * Tema.u
+        spacing: 1.5 * Tema.u
 
         // ---- Programas ----
         Column {
@@ -68,24 +68,30 @@ Item {
         }
 
         // ---- Android ----
-        Column {
+        Item {
             width: parent.width
-            spacing: 1 * Tema.u
-            Texto { text: "Android"; tam: 1.6; font.weight: Font.DemiBold; color: Tema.tenue }
-            FilaMosaicos {
+            implicitHeight: grupoAndroid.implicitHeight
+            Tarjeta { anchors.fill: grupoAndroid; anchors.margins: -Tema.u }
+            Column {
+                id: grupoAndroid
                 width: parent.width
-                visible: s.androidApps.length > 0
-                modelo: s.androidApps
-                indice: s.activa && !Estado.enLateral && s.fila === 1 ? s.indices[1] : -1
-                onActivado: (item, i) => Estado.lanzar(item)
-            }
-            MensajeVacio {
-                visible: s.androidApps.length === 0
-                width: 60 * Tema.u
-                enfocado: s.activa && !Estado.enLateral && s.fila === 1
-                icono: "phone"
-                titulo: Estado.avisoAndroid ? "Android no disponible" : "Sin apps de Android"
-                texto: Estado.mensajeAndroid
+                spacing: 1 * Tema.u
+                Texto { text: "Android"; tam: 1.6; font.weight: Font.DemiBold; color: Tema.tenue }
+                FilaMosaicos {
+                    width: parent.width
+                    visible: s.androidApps.length > 0
+                    modelo: s.androidApps
+                    indice: s.activa && !Estado.enLateral && s.fila === 1 ? s.indices[1] : -1
+                    onActivado: (item, i) => Estado.lanzar(item)
+                }
+                MensajeVacio {
+                    visible: s.androidApps.length === 0
+                    width: parent.width
+                    enfocado: s.activa && !Estado.enLateral && s.fila === 1
+                    icono: "phone"
+                    titulo: Estado.avisoAndroid ? "Android no disponible" : "Sin apps de Android"
+                    texto: Estado.mensajeAndroid
+                }
             }
         }
     }

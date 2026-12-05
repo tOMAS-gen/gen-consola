@@ -24,7 +24,7 @@ Item {
 
     Texto {
         id: lbl
-        anchors { left: parent.left; leftMargin: 1.8 * Tema.u; top: parent.top; topMargin: 1.4 * Tema.u }
+        anchors { left: parent.left; leftMargin: 1.8 * Tema.u; top: f.progreso >= 0 ? parent.top : undefined; topMargin: 1.4 * Tema.u; verticalCenter: f.progreso < 0 ? parent.verticalCenter : undefined }
         width: Math.min(implicitWidth, f.width * 0.53)
         text: f.etiqueta; tam: 1.6
     }
